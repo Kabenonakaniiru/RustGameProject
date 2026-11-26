@@ -4,6 +4,27 @@
 
 ---
 
+## Phase 3 継続（2026-11-27）
+
+### 完了
+* [x] **収支台帳・財務グラフの改善**:
+  * `src/core/finance.rs`: `LedgerKind` enum（Commission/SalesRevenue/Tribute/DailyExpense）・`LedgerEntry` 構造体（day/kind/amount）・`MonthlySummary` 構造体・`build_monthly_summaries()` 関数を追加。30日周期で月次サマリーを集計。
+  * `src/core/state.rs`: `GameState` に `ledger: Vec<LedgerEntry>` フィールドを追加（`#[serde(default)]`）。`advance_day`（固定経費）・`resolve_completed_quest`（仲介手数料）・`process_monthly_audit`（上納金）・`sell_item` / `sell_all_items`（素材売却）の各収支計上箇所でエントリを自動記録。
+  * `src/ui/views/finance.rs`: 画面を全面刷新。累計サマリーカード3枚（総収入/総支出/純利益）＋月次棒グラフ（egui Painter 手書き、仲介手数料・素材売却・支出の3本）＋月次詳細テーブル（折りたたみ）＋全期間累計内訳（折りたたみ）を実装。
+  * Unit テスト 29件全パス維持・Clippy ゼロ警告。
+
+---
+
+
+
+### 完了
+* [x] **セーブデータ複数スロット対応（スロット1〜5）**:
+  * `src/core/mod.rs`: `SaveSlotInfo` 構造体、`SAVE_SLOT_COUNT`（5）/ `SAVE_DIR`（`saves/`）定数を追加。`slot_file_path()` / `list_save_slots()` / `save_game_to_slot()` / `load_game_from_slot()` / `delete_save_slot()` 関数を実装。セーブディレクトリは `saves/slot01.json`〜`saves/slot05.json`。
+  * `src/app.rs`: `AppPhase` に `SlotSelectNew`・`SlotSelectLoad` を追加。`GuildApp` に `current_slot: usize`・`save_slots: Vec<SaveSlotInfo>` フィールドを追加。`start_new_game(slot)` にスロット番号引数を追加、`save()` → `save_game_to_slot()`、`load_slot(slot)` を新設、`refresh_save_slots()` / `has_any_save_data()` を実装。ゲーム中「ロード」ボタンもスロット選択画面へ遷移するよう変更。
+  * `src/ui/views/title_screen.rs`: `SlotSelectAction` enum を新設。`render_title()` / `render_slot_select_new()` / `render_slot_select_load()` / `render_slot_card()` を実装。スロットカードに（ギルド名・マスター名・場所・経過日数・ギルドランク）のサマリー表示、空スロットへの「このスロットを使用」ボタン、使用済みスロットへの「上書き開業」（赤）／「ロード」（青）ボタンを実装。
+
+---
+
 ## Phase 1（2026-09-17 完了）
 * [x] **依存関係の追加**: `serde`, `serde_json` を導入。
 * [x] **`core` モジュールの切り出し**:

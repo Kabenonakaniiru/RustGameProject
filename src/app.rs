@@ -1,18 +1,18 @@
-use crate::core::{self, GameState};
+use crate::core::{self, GameState, SaveSlotInfo};
 use crate::ui::config::{UserSettings, WindowSizePreset, SETTINGS_FILE_PATH};
 use crate::ui::views::setup::{SetupAction, SetupForm};
-use crate::ui::views::title_screen::TitleAction;
+use crate::ui::views::title_screen::{SlotSelectAction, TitleAction};
 use crate::ui::{views, Tab};
 use eframe::egui;
-
-const SAVE_FILE_PATH: &str = "save_data.json";
 
 /// アプリケーションの画面フェーズ
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppPhase {
-    TitleScreen,  // タイトル画面
-    InitialSetup, // ギルド初期設定画面
-    InGame,       // ゲーム本編
+    TitleScreen,    // タイトル画面
+    SlotSelectNew,  // 新規開業用スロット選択
+    InitialSetup,   // ギルド初期設定画面
+    SlotSelectLoad, // ロード用スロット選択
+    InGame,         // ゲーム本編
 }
 
 #[derive(Debug)]
@@ -26,6 +26,10 @@ pub struct GuildApp {
     pub is_settings_open: bool,
     /// 初回モニターサイズ自動検出の完了フラグ
     pub has_auto_adjusted_size: bool,
+    /// 現在プレイ中のセーブスロット番号（0 = 未割り当て）
+    pub current_slot: usize,
+    /// スロット選択画面用キャッシュ
+    pub save_slots: Vec<SaveSlotInfo>,
 }
 
 impl Default for GuildApp {
@@ -47,17 +51,25 @@ impl GuildApp {
             settings,
             is_settings_open: false,
             has_auto_adjusted_size: false,
+            current_slot: 0,
+            save_slots: Vec::new(),
         }
     }
 
-    /// セーブデータファイルが存在するか確認
-    #[must_use]
-    pub fn has_save_data() -> bool {
-        std::path::Path::new(SAVE_FILE_PATH).exists()
+    /// セーブスロット一覧をリフレッシュして返す
+    pub fn refresh_save_slots(&mut self) -> &Vec<SaveSlotInfo> {
+        self.save_slots = core::list_save_slots();
+        &self.save_slots
     }
 
-    /// 初期設定フォームの内容で新規ゲームを開始
-    pub fn start_new_game(&mut self) {
+    /// セーブデータが1件以上存在するか確認
+    #[must_use]
+    pub fn has_any_save_data() -> bool {
+        !core::list_save_slots().is_empty()
+    }
+
+    /// 初期設定フォームの内容で新規ゲームを開始（指定スロットに保存）
+    pub fn start_new_game(&mut self, slot: usize) {
         let seed = self.setup_form.seed();
         self.state = GameState::new_with_profile(
             &self.setup_form.guild_name,
@@ -65,17 +77,23 @@ impl GuildApp {
             &self.setup_form.location,
             seed,
         );
+        self.current_slot = slot;
         self.current_tab = Tab::GuildOverview;
         self.status_message = Some(format!("🏰 ギルド『{}』が開業しました！", self.state.guild_name));
+        // 新規開業時に即セーブ
+        self.save();
         self.phase = AppPhase::InGame;
     }
 
+    /// 現在のスロットに保存（スロット未割り当ての場合はスロット1を使用）
     pub fn save(&mut self) {
-        match core::save_game(&self.state, SAVE_FILE_PATH) {
+        let slot = if self.current_slot == 0 { 1 } else { self.current_slot };
+        match core::save_game_to_slot(&self.state, slot) {
             Ok(()) => {
-                let msg = format!("💾 データを保存しました ({SAVE_FILE_PATH})");
+                let msg = format!("💾 スロット{slot}に保存しました");
                 self.state.add_log(&msg);
                 self.status_message = Some(msg);
+                self.current_slot = slot;
             }
             Err(e) => {
                 let msg = format!("❌ セーブ失敗: {e}");
@@ -84,12 +102,14 @@ impl GuildApp {
         }
     }
 
-    pub fn load(&mut self) {
-        match core::load_game(SAVE_FILE_PATH) {
+    /// 指定スロットからロード
+    pub fn load_slot(&mut self, slot: usize) {
+        match core::load_game_from_slot(slot) {
             Ok(loaded_state) => {
                 self.state = loaded_state;
+                self.current_slot = slot;
                 self.phase = AppPhase::InGame;
-                let msg = format!("📂 データを読み込みました ({SAVE_FILE_PATH})");
+                let msg = format!("📂 スロット{slot}から読み込みました");
                 self.state.add_log(&msg);
                 self.status_message = Some(msg);
             }
@@ -144,13 +164,16 @@ impl eframe::App for GuildApp {
         match self.phase {
             AppPhase::TitleScreen => {
                 egui::CentralPanel::default().show(ui, |ui| {
-                    let action = views::title_screen::render(ui, Self::has_save_data());
+                    let has_saves = Self::has_any_save_data();
+                    let action = views::title_screen::render_title(ui, has_saves);
                     match action {
                         TitleAction::NewGame => {
-                            self.phase = AppPhase::InitialSetup;
+                            self.refresh_save_slots();
+                            self.phase = AppPhase::SlotSelectNew;
                         }
                         TitleAction::LoadGame => {
-                            self.load();
+                            self.refresh_save_slots();
+                            self.phase = AppPhase::SlotSelectLoad;
                         }
                         TitleAction::OpenSettings => {
                             self.is_settings_open = true;
@@ -159,17 +182,48 @@ impl eframe::App for GuildApp {
                     }
                 });
             }
+            AppPhase::SlotSelectNew => {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    let action = views::title_screen::render_slot_select_new(ui, &self.save_slots);
+                    match action {
+                        SlotSelectAction::SelectSlot(slot) => {
+                            self.phase = AppPhase::InitialSetup;
+                            // 選択スロットを一時保存（start_new_game に渡す）
+                            self.current_slot = slot;
+                        }
+                        SlotSelectAction::Back => {
+                            self.phase = AppPhase::TitleScreen;
+                        }
+                        SlotSelectAction::None => {}
+                    }
+                });
+            }
             AppPhase::InitialSetup => {
                 egui::CentralPanel::default().show(ui, |ui| {
                     let action = views::setup::render(ui, &mut self.setup_form);
                     match action {
                         SetupAction::Start => {
-                            self.start_new_game();
+                            let slot = if self.current_slot == 0 { 1 } else { self.current_slot };
+                            self.start_new_game(slot);
                         }
                         SetupAction::Back => {
                             self.phase = AppPhase::TitleScreen;
                         }
                         SetupAction::None => {}
+                    }
+                });
+            }
+            AppPhase::SlotSelectLoad => {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    let action = views::title_screen::render_slot_select_load(ui, &self.save_slots);
+                    match action {
+                        SlotSelectAction::SelectSlot(slot) => {
+                            self.load_slot(slot);
+                        }
+                        SlotSelectAction::Back => {
+                            self.phase = AppPhase::TitleScreen;
+                        }
+                        SlotSelectAction::None => {}
                     }
                 });
             }
@@ -193,7 +247,8 @@ impl eframe::App for GuildApp {
                                 self.save();
                             }
                             crate::ui::components::header::HeaderAction::Load => {
-                                self.load();
+                                self.refresh_save_slots();
+                                self.phase = AppPhase::SlotSelectLoad;
                             }
                             crate::ui::components::header::HeaderAction::ReturnToTitle => {
                                 self.phase = AppPhase::TitleScreen;
@@ -296,7 +351,7 @@ impl eframe::App for GuildApp {
                             views::staff::render(ui, &mut self.state);
                         }
                         Tab::FinancialReport => {
-                            views::finance::render(ui, &mut self.state);
+                            views::finance::render(ui, &self.state);
                         }
                         Tab::TrainingDojo => {
                             views::training::render(ui, &mut self.state);

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::adventurer::{generate_recruit, Adventurer, AdventurerStatus, DeathCause, Skill, SkillType, Stats};
 use super::audit::MonthlyAudit;
-use super::finance::Staff;
+use super::finance::{LedgerEntry, LedgerKind, Staff};
 use super::guild_rank::{GuildRank, PromotionRequirement};
 use super::inventory::InventoryItem;
 use super::meta::HallOfFameAdventurer;
@@ -56,6 +56,10 @@ pub struct GameState {
     pub total_sales_revenue: i64,
     pub total_commission: i64,
     pub total_expenses: i64,
+
+    // 収支台帳（全取引の履歴）
+    #[serde(default)]
+    pub ledger: Vec<LedgerEntry>,
 
     // ギルド全体のクエスト完了累計
     pub total_quests_completed: u32,
@@ -271,6 +275,7 @@ impl GameState {
             total_sales_revenue: 0,
             total_commission: 0,
             total_expenses: 0,
+            ledger: Vec::new(),
             total_quests_completed: 0,
             latest_quest_reports: Vec::new(),
             pending_recruits: Vec::new(),
@@ -349,6 +354,7 @@ impl GameState {
         let expense = self.daily_total_expenses();
         self.gold -= expense;
         self.total_expenses += expense;
+        self.ledger.push(LedgerEntry::new(self.day, LedgerKind::DailyExpense, expense));
 
         self.add_log(format!(
             "【{}日目 ({}年目 {}日)】固定経費計 {}G を支払いました。",
@@ -451,6 +457,13 @@ impl GameState {
             // 手数料・名声・信頼度の反映
             self.gold += resolution.guild_commission;
             self.total_commission += resolution.guild_commission;
+            if resolution.guild_commission > 0 {
+                self.ledger.push(LedgerEntry::new(
+                    self.day,
+                    LedgerKind::Commission,
+                    resolution.guild_commission,
+                ));
+            }
             self.reputation += resolution.fame_gain;
 
             // クエスト完了カウント（成功以上）
@@ -608,6 +621,13 @@ impl GameState {
         // 上納金の控除
         self.gold -= report.tribute_paid;
         self.total_expenses += report.tribute_paid;
+        if report.tribute_paid > 0 {
+            self.ledger.push(LedgerEntry::new(
+                self.day,
+                LedgerKind::Tribute,
+                report.tribute_paid,
+            ));
+        }
 
         self.add_log(report.message);
 
@@ -836,6 +856,7 @@ impl GameState {
         let item_name = self.inventory[idx].name.clone();
         self.gold += revenue;
         self.total_sales_revenue += revenue;
+        self.ledger.push(LedgerEntry::new(self.day, LedgerKind::SalesRevenue, revenue));
 
         self.inventory[idx].count -= 1;
         if self.inventory[idx].count == 0 {
@@ -859,6 +880,7 @@ impl GameState {
         if total_earn > 0 {
             self.gold += total_earn;
             self.total_sales_revenue += total_earn;
+            self.ledger.push(LedgerEntry::new(self.day, LedgerKind::SalesRevenue, total_earn));
             self.inventory.clear();
             self.add_log(format!(
                 "【一括売却】全在庫を市場へ売却し、合計 {total_earn} G を得ました！"
