@@ -55,9 +55,10 @@ src/
     ├── config.rs        # ウィンドウ設定・プリセット・UserSettings
     ├── font.rs          # 日本語フォント設定
     ├── components/      # ヘッダー、フッター、設定モーダル
-    └── views/           # 各タブ画面（overview, quests, adventurers, inventory, staff, finance, setup, title_screen）
+    └── views/           # 各タブ画面（overview, quests, adventurers, market, staff, finance, training, setup, title_screen）
 docs/
-└── CHANGELOG.md         # 過去フェーズの実装履歴アーカイブ
+├── CHANGELOG.md         # 過去フェーズの実装履歴アーカイブ
+└── ROADMAP.md           # 今後の優先タスク・細粒度作業計画（Phase A〜F）
 ```
 
 ---
@@ -79,18 +80,12 @@ docs/
 ## 4. 実装状況と次回作業予定
 
 * 過去フェーズ（Phase 1, Phase 2, Phase 3完了分）の詳細履歴は [docs/CHANGELOG.md](file:///workspaces/rust_game_project/docs/CHANGELOG.md) を参照。
-* **Unit テスト**: 27件全パス状態。
+* **Unit テスト**: 29件全パス状態（2026-11-30 確認）。
 
-### 次回作業予定（Phase 3 継続）
-1. **収支台帳・財務グラフの改善**:
-   * 日次収支の推移記録（`finance.rs` への `LedgerEntry` 追加）。
-   * 月次サマリー表示（売上・手数料・経費・上納金の集計）。
-2. **クエスト掲示板の自動更新通知**:
-   * 新規クエスト追加時の目立つバッジ表示や未確認件数インジケーター。
-3. ~~**セーブデータ複数スロット対応（要望あり）**~~ ✅ **実装済み（2026-11-24）**:
-   * スロット1〜5対応。ファイルは `saves/slot01.json`〜`saves/slot05.json`。
-   * タイトル画面から「新規開業」・「ロード」でスロット選択画面を経由。
-   * スロットカードにギルド名・マスター名・日付・ランクのサマリー表示。
+### 次回作業予定（最優先方針：ダミーデータ・未接続箇所の置換）
+* 細粒度の優先タスク一覧は **[docs/ROADMAP.md](file:///workspaces/rust_game_project/docs/ROADMAP.md)** を参照し、原則 **1タスク＝1セッション** で上から順に進めてください。
+* 直近の着手推奨は **Phase A（A-1〜A-4）**：収支台帳累計の上納金分離、昇格要件UIの信頼度条件接続、オートセーブ接続、月次監査履歴表示。
+* 続けて **Phase B**（戦利品・市場相場・クエスト期限＆更新通知）、**Phase C**（職員効果・雇用解雇・施設拡張）、**Phase D**（地域・シード連動初期生成）へ進みます。
 
 ---
 
