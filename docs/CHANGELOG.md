@@ -4,6 +4,17 @@
 
 ---
 
+## Phase A（2026-12-06〜）
+
+### 完了
+* [x] **A-1: 収支台帳「全期間・累計」内訳の上納金分離**:
+  * `src/core/finance.rs`: `LedgerBreakdown` 構造体および `build_ledger_breakdown()` 関数を追加（`entries` が空の旧セーブ互換フォールバック付き）。
+  * `src/core/state.rs`: `GameState::ledger_breakdown()` メソッドを追加。
+  * `src/ui/views/finance.rs`: 累計サマリーカードと「収支内訳（全期間・累計）」テーブルを `ledger_breakdown()` ベースに統一し、「上納金」行を追加して月次集計と整合させた。
+  * Unit テスト 3件追加（計32件全パス）・Clippy ゼロ警告。
+
+---
+
 ## Phase 3 継続（2026-11-27）
 
 ### 完了

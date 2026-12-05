@@ -67,6 +67,65 @@ impl LedgerEntry {
     }
 }
 
+/// 収支台帳の全期間累計内訳
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LedgerBreakdown {
+    pub commission: i64,
+    pub sales_revenue: i64,
+    pub daily_expense: i64,
+    pub tribute: i64,
+}
+
+impl LedgerBreakdown {
+    pub const fn total_income(&self) -> i64 {
+        self.commission + self.sales_revenue
+    }
+
+    pub const fn total_expense(&self) -> i64 {
+        self.daily_expense + self.tribute
+    }
+
+    pub const fn net(&self) -> i64 {
+        self.total_income() - self.total_expense()
+    }
+
+    const fn record(&mut self, kind: LedgerKind, amount: i64) {
+        match kind {
+            LedgerKind::Commission => self.commission += amount,
+            LedgerKind::SalesRevenue => self.sales_revenue += amount,
+            LedgerKind::Tribute => self.tribute += amount,
+            LedgerKind::DailyExpense => self.daily_expense += amount,
+        }
+    }
+}
+
+/// `LedgerEntry` のスライスから種別ごとの全期間累計内訳を算出する。
+///
+/// `entries` が空の場合（`ledger` 導入前の旧セーブデータ互換）は、
+/// フォールバック値（`fallback_commission`, `fallback_sales_revenue`, `fallback_expenses`）を用いて
+/// `daily_expense = fallback_expenses`, `tribute = 0` として返す。
+pub fn build_ledger_breakdown(
+    entries: &[LedgerEntry],
+    fallback_commission: i64,
+    fallback_sales_revenue: i64,
+    fallback_expenses: i64,
+) -> LedgerBreakdown {
+    if entries.is_empty() {
+        return LedgerBreakdown {
+            commission: fallback_commission,
+            sales_revenue: fallback_sales_revenue,
+            daily_expense: fallback_expenses,
+            tribute: 0,
+        };
+    }
+
+    let mut breakdown = LedgerBreakdown::default();
+    for entry in entries {
+        breakdown.record(entry.kind, entry.amount);
+    }
+    breakdown
+}
+
 // ─── MonthlySummary ───────────────────────────────────────────────────────────
 
 /// 月次サマリー（30日ひとまとめ）

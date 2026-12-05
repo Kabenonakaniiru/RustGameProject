@@ -7,8 +7,10 @@ pub fn render(ui: &mut egui::Ui, state: &GameState) {
     ui.separator();
 
     // ─── 累計サマリーカード ────────────────────────────────────────────────
-    let total_income = state.total_sales_revenue + state.total_commission;
-    let net_profit = total_income - state.total_expenses;
+    let breakdown = state.ledger_breakdown();
+    let total_income = breakdown.total_income();
+    let total_expense = breakdown.total_expense();
+    let net_profit = breakdown.net();
 
     ui.horizontal_wrapped(|ui| {
         summary_card(
@@ -20,7 +22,7 @@ pub fn render(ui: &mut egui::Ui, state: &GameState) {
         summary_card(
             ui,
             "🔻 総支出（累計）",
-            &format!("-{} G", state.total_expenses),
+            &format!("-{total_expense} G"),
             egui::Color32::from_rgb(255, 120, 120),
         );
         let net_color = if net_profit >= 0 {
@@ -45,7 +47,7 @@ pub fn render(ui: &mut egui::Ui, state: &GameState) {
 
     let summaries = build_monthly_summaries(&state.ledger);
 
-    if summaries.is_empty() {
+    if summaries.is_empty() && total_income == 0 && total_expense == 0 {
         ui.colored_label(
             egui::Color32::GRAY,
             "まだ収支データがありません。翌日以降に記録が蓄積されます。",
@@ -53,74 +55,76 @@ pub fn render(ui: &mut egui::Ui, state: &GameState) {
         return;
     }
 
-    // ─── 月次収支棒グラフ ──────────────────────────────────────────────────
-    ui.label(egui::RichText::new("📊 月次収支グラフ").strong());
-    ui.add_space(4.0);
-    render_bar_chart(ui, &summaries);
-    ui.add_space(10.0);
+    if !summaries.is_empty() {
+        // ─── 月次収支棒グラフ ──────────────────────────────────────────────────
+        ui.label(egui::RichText::new("📊 月次収支グラフ").strong());
+        ui.add_space(4.0);
+        render_bar_chart(ui, &summaries);
+        ui.add_space(10.0);
 
-    // ─── 月次内訳テーブル ──────────────────────────────────────────────────
-    ui.collapsing("📋 月次収支一覧（詳細）", |ui| {
-        egui::ScrollArea::vertical()
-            .max_height(220.0)
-            .show(ui, |ui| {
-                egui::Grid::new("monthly_table")
-                    .striped(true)
-                    .min_col_width(90.0)
-                    .show(ui, |ui| {
-                        // ヘッダー行
-                        ui.strong("月");
-                        ui.strong("手数料");
-                        ui.strong("素材売却");
-                        ui.strong("収入計");
-                        ui.strong("固定経費");
-                        ui.strong("上納金");
-                        ui.strong("支出計");
-                        ui.strong("純損益");
-                        ui.end_row();
-
-                        for s in &summaries {
-                            ui.label(format!("{}月", s.month));
-                            ui.colored_label(
-                                egui::Color32::from_rgb(100, 220, 100),
-                                format!("+{} G", s.commission),
-                            );
-                            ui.colored_label(
-                                egui::Color32::from_rgb(100, 220, 100),
-                                format!("+{} G", s.sales_revenue),
-                            );
-                            ui.strong(format!("+{} G", s.total_income()));
-                            ui.colored_label(
-                                egui::Color32::from_rgb(255, 120, 120),
-                                format!("-{} G", s.daily_expense),
-                            );
-                            ui.colored_label(
-                                egui::Color32::from_rgb(255, 160, 80),
-                                format!("-{} G", s.tribute),
-                            );
-                            ui.strong(format!("-{} G", s.total_expense()));
-
-                            let net = s.net();
-                            let color = if net >= 0 {
-                                egui::Color32::from_rgb(80, 200, 255)
-                            } else {
-                                egui::Color32::from_rgb(255, 80, 80)
-                            };
-                            ui.colored_label(
-                                color,
-                                format!(
-                                    "{}{} G",
-                                    if net >= 0 { "+" } else { "" },
-                                    net
-                                ),
-                            );
+        // ─── 月次内訳テーブル ──────────────────────────────────────────────────
+        ui.collapsing("📋 月次収支一覧（詳細）", |ui| {
+            egui::ScrollArea::vertical()
+                .max_height(220.0)
+                .show(ui, |ui| {
+                    egui::Grid::new("monthly_table")
+                        .striped(true)
+                        .min_col_width(90.0)
+                        .show(ui, |ui| {
+                            // ヘッダー行
+                            ui.strong("月");
+                            ui.strong("手数料");
+                            ui.strong("素材売却");
+                            ui.strong("収入計");
+                            ui.strong("固定経費");
+                            ui.strong("上納金");
+                            ui.strong("支出計");
+                            ui.strong("純損益");
                             ui.end_row();
-                        }
-                    });
-            });
-    });
 
-    ui.add_space(8.0);
+                            for s in &summaries {
+                                ui.label(format!("{}月", s.month));
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(100, 220, 100),
+                                    format!("+{} G", s.commission),
+                                );
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(100, 220, 100),
+                                    format!("+{} G", s.sales_revenue),
+                                );
+                                ui.strong(format!("+{} G", s.total_income()));
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(255, 120, 120),
+                                    format!("-{} G", s.daily_expense),
+                                );
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(255, 160, 80),
+                                    format!("-{} G", s.tribute),
+                                );
+                                ui.strong(format!("-{} G", s.total_expense()));
+
+                                let net = s.net();
+                                let color = if net >= 0 {
+                                    egui::Color32::from_rgb(80, 200, 255)
+                                } else {
+                                    egui::Color32::from_rgb(255, 80, 80)
+                                };
+                                ui.colored_label(
+                                    color,
+                                    format!(
+                                        "{}{} G",
+                                        if net >= 0 { "+" } else { "" },
+                                        net
+                                    ),
+                                );
+                                ui.end_row();
+                            }
+                        });
+                });
+        });
+
+        ui.add_space(8.0);
+    }
 
     // ─── 収支内訳（全期間・累計）テーブル ────────────────────────────────
     ui.collapsing("📝 収支内訳（全期間・累計）", |ui| {
@@ -132,23 +136,27 @@ pub fn render(ui: &mut egui::Ui, state: &GameState) {
                 ui.strong("金額");
                 ui.end_row();
 
-                let breakdown_items: &[(&str, i64, bool)] = &[
-                    (LedgerKind::Commission.label(), state.total_commission, true),
-                    (LedgerKind::SalesRevenue.label(), state.total_sales_revenue, true),
-                    (LedgerKind::DailyExpense.label(), state.total_expenses, false),
+                let breakdown_items = [
+                    (LedgerKind::Commission, breakdown.commission),
+                    (LedgerKind::SalesRevenue, breakdown.sales_revenue),
+                    (LedgerKind::DailyExpense, breakdown.daily_expense),
+                    (LedgerKind::Tribute, breakdown.tribute),
                 ];
 
-                for (label, amount, is_income) in breakdown_items {
+                for (kind, amount) in breakdown_items {
+                    let is_income = kind.is_income();
                     ui.label(format!(
                         "{} {}",
-                        if *is_income { "💰" } else { "🔻" },
-                        label
+                        if is_income { "💰" } else { "🔻" },
+                        kind.label()
                     ));
-                    let sign = if *is_income { "+" } else { "-" };
-                    let color = if *is_income {
-                        egui::Color32::from_rgb(100, 220, 100)
-                    } else {
-                        egui::Color32::from_rgb(255, 120, 120)
+                    let sign = if is_income { "+" } else { "-" };
+                    let color = match kind {
+                        LedgerKind::Commission | LedgerKind::SalesRevenue => {
+                            egui::Color32::from_rgb(100, 220, 100)
+                        }
+                        LedgerKind::DailyExpense => egui::Color32::from_rgb(255, 120, 120),
+                        LedgerKind::Tribute => egui::Color32::from_rgb(255, 160, 80),
                     };
                     ui.colored_label(color, format!("{sign}{amount} G"));
                     ui.end_row();

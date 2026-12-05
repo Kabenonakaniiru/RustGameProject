@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::adventurer::{generate_recruit, Adventurer, AdventurerStatus, DeathCause, Skill, SkillType, Stats};
 use super::audit::MonthlyAudit;
-use super::finance::{LedgerEntry, LedgerKind, Staff};
+use super::finance::{build_ledger_breakdown, LedgerBreakdown, LedgerEntry, LedgerKind, Staff};
 use super::guild_rank::{GuildRank, PromotionRequirement};
 use super::inventory::InventoryItem;
 use super::meta::HallOfFameAdventurer;
@@ -339,6 +339,16 @@ impl GameState {
             + self.daily_utility
             + self.daily_staff_salary()
             + self.training_dojo.daily_salary_total()
+    }
+
+    /// 収支台帳（旧セーブ互換フォールバック付き）から種別ごとの全期間累計内訳を算出する
+    pub fn ledger_breakdown(&self) -> LedgerBreakdown {
+        build_ledger_breakdown(
+            &self.ledger,
+            self.total_commission,
+            self.total_sales_revenue,
+            self.total_expenses,
+        )
     }
 
     /// 1日進める処理（経費、クエスト進行、訓練、加齢・老衰、月次監査、昇格判定）

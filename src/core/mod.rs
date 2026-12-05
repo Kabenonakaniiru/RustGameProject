@@ -583,4 +583,85 @@ mod tests {
         let kuruto_leader = state.get_party_leader(empty_party_id).expect("Should have Kuruto");
         assert_eq!(kuruto_leader.name, "クルト");
     }
+
+    #[test]
+    fn test_ledger_breakdown_separates_tribute_and_matches_monthly_summaries() {
+        use finance::{build_ledger_breakdown, build_monthly_summaries, LedgerEntry, LedgerKind};
+
+        let entries = vec![
+            LedgerEntry::new(2, LedgerKind::DailyExpense, 100),
+            LedgerEntry::new(5, LedgerKind::Commission, 300),
+            LedgerEntry::new(10, LedgerKind::SalesRevenue, 150),
+            LedgerEntry::new(30, LedgerKind::Tribute, 200),
+            LedgerEntry::new(31, LedgerKind::DailyExpense, 120),
+            LedgerEntry::new(45, LedgerKind::Commission, 250),
+            LedgerEntry::new(60, LedgerKind::Tribute, 220),
+        ];
+
+        let breakdown = build_ledger_breakdown(&entries, 0, 0, 0);
+        assert_eq!(breakdown.commission, 550);
+        assert_eq!(breakdown.sales_revenue, 150);
+        assert_eq!(breakdown.daily_expense, 220);
+        assert_eq!(breakdown.tribute, 420);
+        assert_eq!(breakdown.total_income(), 700);
+        assert_eq!(breakdown.total_expense(), 640);
+        assert_eq!(breakdown.net(), 60);
+
+        // 月次サマリー合計と完全一致すること
+        let monthly = build_monthly_summaries(&entries);
+        assert_eq!(monthly.iter().map(|s| s.commission).sum::<i64>(), breakdown.commission);
+        assert_eq!(monthly.iter().map(|s| s.sales_revenue).sum::<i64>(), breakdown.sales_revenue);
+        assert_eq!(monthly.iter().map(|s| s.daily_expense).sum::<i64>(), breakdown.daily_expense);
+        assert_eq!(monthly.iter().map(|s| s.tribute).sum::<i64>(), breakdown.tribute);
+        assert_eq!(
+            monthly.iter().map(finance::MonthlySummary::total_expense).sum::<i64>(),
+            breakdown.total_expense()
+        );
+    }
+
+    #[test]
+    fn test_ledger_breakdown_empty_ledger_fallback() {
+        use finance::build_ledger_breakdown;
+
+        let breakdown = build_ledger_breakdown(&[], 400, 250, 900);
+        assert_eq!(breakdown.commission, 400);
+        assert_eq!(breakdown.sales_revenue, 250);
+        assert_eq!(breakdown.daily_expense, 900);
+        assert_eq!(breakdown.tribute, 0);
+        assert_eq!(breakdown.total_income(), 650);
+        assert_eq!(breakdown.total_expense(), 900);
+        assert_eq!(breakdown.net(), -250);
+    }
+
+    #[test]
+    fn test_game_state_ledger_breakdown_with_monthly_audit() {
+        use finance::build_monthly_summaries;
+
+        let mut state = GameState::new_default();
+        state.gold = 5000;
+        state.sell_item(0);
+        state.dispatch_quest_party(0, 1).expect("Dispatch should succeed");
+
+        // 30日目の月次監査（上納金発生）まで進める
+        for _ in 0..29 {
+            state.advance_day();
+        }
+        assert_eq!(state.day, 30);
+
+        let breakdown = state.ledger_breakdown();
+        assert!(breakdown.daily_expense > 0);
+        assert!(breakdown.tribute > 0);
+        assert_eq!(breakdown.total_expense(), state.total_expenses);
+        assert_eq!(breakdown.commission, state.total_commission);
+        assert_eq!(breakdown.sales_revenue, state.total_sales_revenue);
+        // 固定経費と上納金が分離されていること
+        assert!(breakdown.daily_expense < state.total_expenses);
+
+        let monthly = build_monthly_summaries(&state.ledger);
+        assert_eq!(monthly.len(), 1);
+        assert_eq!(monthly[0].daily_expense, breakdown.daily_expense);
+        assert_eq!(monthly[0].tribute, breakdown.tribute);
+        assert_eq!(monthly[0].commission, breakdown.commission);
+        assert_eq!(monthly[0].sales_revenue, breakdown.sales_revenue);
+    }
 }

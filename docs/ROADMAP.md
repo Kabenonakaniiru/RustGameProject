@@ -18,7 +18,7 @@
 
 すでにドメインデータや設定UIが存在するにもかかわらず、表示がズレていたり実処理と繋がっていない箇所を優先的に解消します。
 
-- [ ] **A-1: 収支台帳「全期間・累計」内訳の上納金分離**
+- [x] **A-1: 収支台帳「全期間・累計」内訳の上納金分離**
   - **対象**: `src/core/finance.rs`, `src/ui/views/finance.rs`
   - **現状の問題**: `views/finance.rs` の累計内訳テーブルにおいて、`LedgerKind::DailyExpense`（「固定経費」）行に `state.total_expenses` をそのまま表示しているが、`state.total_expenses` には `process_monthly_audit()` で計上された上納金（`LedgerKind::Tribute`）も合算されているため、上納金行が存在せず内訳がズレている（月次テーブルは `ledger` ベースで正しく分離済み）。
   - **作業内容**:
