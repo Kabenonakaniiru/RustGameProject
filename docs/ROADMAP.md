@@ -26,7 +26,7 @@
     - `views/finance.rs` の全期間累計テーブルに「上納金」行を追加し、月次集計と整合する内訳を表示する。
   - **完了条件**: 月次合計と全期間累計テーブルの支出内訳が一致し、分離集計の Unit テストがパスすること。
 
-- [ ] **A-2: ギルドランク昇格要件UIへの「勢力信頼度」条件の接続**
+- [x] **A-2: ギルドランク昇格要件UIへの「勢力信頼度」条件の接続**
   - **対象**: `src/core/guild_rank.rs`, `src/ui/views/overview.rs`
   - **現状の問題**: `PromotionRequirement::is_met()` では `min_faction_trust`（勢力信頼度条件）を判定しているが、`progress_summary()` の `_faction_trust` 引数が未使用になっており、`overview.rs` の `render_promotion_info()` にも信頼度条件が表示されていない。
   - **作業内容**:
@@ -34,7 +34,7 @@
     - `overview.rs` に勢力信頼度条件の達成・未達を色分け表示する。
   - **完了条件**: 各 `FactionTrustRequirement` パターンの判定・サマリー生成 Unit テストがパスし、画面上で昇格条件がすべて確認できること。
 
-- [ ] **A-3: 環境設定「オートセーブ間隔（`auto_save_interval_days`）」の実処理接続**
+- [x] **A-3: 環境設定「オートセーブ間隔（`auto_save_interval_days`）」の実処理接続**
   - **対象**: `src/app.rs`
   - **現状の問題**: `settings.rs` / `config.rs` で `auto_save_interval_days` を設定・保存できるが、`app.rs` の `HeaderAction::AdvanceDay` 処理で参照・実行されていない。
   - **作業内容**:

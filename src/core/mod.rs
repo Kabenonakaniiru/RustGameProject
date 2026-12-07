@@ -12,7 +12,9 @@ pub mod training;
 pub use adventurer::{Adventurer, AdventurerStatus, DeathCause, Skill, SkillType, Stats};
 pub use audit::{AuditReport, AuditResult, MonthlyAudit, AUDIT_PERIOD_DAYS, MAX_CONSECUTIVE_FAILURES};
 pub use finance::Staff;
-pub use guild_rank::{GuildRank, PromotionRequirement};
+pub use guild_rank::{
+    FactionTrustRequirement, FactionTrustStatus, GuildRank, PromotionRequirement,
+};
 pub use inventory::InventoryItem;
 pub use meta::{HallOfFameAdventurer, MetaState};
 pub use party::{Party, MAX_PARTY_MEMBERS};
@@ -38,6 +40,12 @@ pub struct SaveSlotInfo {
     pub location: String,
     pub day: u32,
     pub guild_rank: String,
+}
+
+/// 指定ディレクトリ内のスロットファイルパスを返す
+#[must_use]
+pub fn slot_file_path_in_dir(dir: impl AsRef<Path>, slot: usize) -> std::path::PathBuf {
+    dir.as_ref().join(format!("slot{slot:02}.json"))
 }
 
 /// 指定スロット番号のセーブファイルパスを返す
@@ -67,12 +75,21 @@ pub fn list_save_slots() -> Vec<SaveSlotInfo> {
     slots
 }
 
+/// ゲーム状態を指定ディレクトリ内の指定スロット番号に JSON として保存
+pub fn save_game_to_slot_in_dir(
+    state: &GameState,
+    slot: usize,
+    dir: impl AsRef<Path>,
+) -> Result<(), std::io::Error> {
+    let dir = dir.as_ref();
+    std::fs::create_dir_all(dir)?;
+    let path = slot_file_path_in_dir(dir, slot);
+    save_game(state, &path)
+}
+
 /// ゲーム状態を指定スロット番号に JSON として保存
 pub fn save_game_to_slot(state: &GameState, slot: usize) -> Result<(), std::io::Error> {
-    // saves/ ディレクトリを作成（存在しなければ）
-    std::fs::create_dir_all(SAVE_DIR)?;
-    let path = slot_file_path(slot);
-    save_game(state, &path)
+    save_game_to_slot_in_dir(state, slot, SAVE_DIR)
 }
 
 /// 指定スロット番号から JSON を読み込み
@@ -663,5 +680,155 @@ mod tests {
         assert_eq!(monthly[0].tribute, breakdown.tribute);
         assert_eq!(monthly[0].commission, breakdown.commission);
         assert_eq!(monthly[0].sales_revenue, breakdown.sales_revenue);
+    }
+
+    #[test]
+    fn test_faction_trust_requirement_any() {
+        use std::collections::HashMap;
+
+        // 空マップは未達（0扱い）
+        let empty = HashMap::new();
+        let empty_status = FactionTrustRequirement::Any.evaluate(&empty, 15);
+        assert!(!empty_status.is_met);
+        assert_eq!(empty_status.current, 0);
+        assert_eq!(empty_status.required, 15);
+
+        // 負値のみの場合は最大値を維持して未達
+        let mut negative = HashMap::new();
+        negative.insert(ClientFaction::Kingdom, -10);
+        negative.insert(ClientFaction::Commerce, -4);
+        let neg_status = FactionTrustRequirement::Any.evaluate(&negative, 15);
+        assert!(!neg_status.is_met);
+        assert_eq!(neg_status.current, -4);
+
+        // いずれか1勢力が基準以上なら達成
+        let mut met = HashMap::new();
+        met.insert(ClientFaction::Kingdom, 10);
+        met.insert(ClientFaction::Commerce, 22);
+        met.insert(ClientFaction::Civilian, 5);
+        let met_status = FactionTrustRequirement::Any.evaluate(&met, 15);
+        assert!(met_status.is_met);
+        assert_eq!(met_status.current, 22);
+        assert_eq!(met_status.label, "勢力信頼度（いずれか1勢力）");
+        assert!(met_status.summary_text.contains("最大 22 / 15 pt"));
+    }
+
+    #[test]
+    fn test_faction_trust_requirement_all() {
+        use std::collections::HashMap;
+
+        // 2/3勢力のみ基準以上 → 未達（最小値を報告）
+        let mut partial = HashMap::new();
+        partial.insert(ClientFaction::Kingdom, 70);
+        partial.insert(ClientFaction::Commerce, 65);
+        partial.insert(ClientFaction::Civilian, 45);
+        let partial_status = FactionTrustRequirement::All.evaluate(&partial, 60);
+        assert!(!partial_status.is_met);
+        assert_eq!(partial_status.current, 45);
+        assert_eq!(partial_status.required, 60);
+        assert_eq!(partial_status.label, "勢力信頼度（全勢力）");
+        assert!(partial_status.summary_text.contains("最低 45 / 60 pt"));
+        assert!(partial_status.summary_text.contains("2/3勢力達成"));
+
+        // 全勢力が基準以上 → 達成
+        partial.insert(ClientFaction::Civilian, 60);
+        let met_status = FactionTrustRequirement::All.evaluate(&partial, 60);
+        assert!(met_status.is_met);
+        assert_eq!(met_status.current, 60);
+        assert!(met_status.summary_text.contains("3/3勢力達成"));
+
+        // 未登録勢力がある場合は0扱いとなり未達
+        let mut missing = HashMap::new();
+        missing.insert(ClientFaction::Kingdom, 80);
+        missing.insert(ClientFaction::Commerce, 80);
+        let missing_status = FactionTrustRequirement::All.evaluate(&missing, 60);
+        assert!(!missing_status.is_met);
+        assert_eq!(missing_status.current, 0);
+        assert!(missing_status.summary_text.contains("2/3勢力達成"));
+    }
+
+    #[test]
+    fn test_faction_trust_requirement_specific() {
+        use std::collections::HashMap;
+
+        let mut trust = HashMap::new();
+        trust.insert(ClientFaction::Kingdom, 12);
+        trust.insert(ClientFaction::Commerce, 50);
+
+        let req = FactionTrustRequirement::Specific(ClientFaction::Kingdom);
+        let unmet = req.evaluate(&trust, 25);
+        assert!(!unmet.is_met);
+        assert_eq!(unmet.current, 12);
+        assert_eq!(unmet.required, 25);
+        assert!(unmet.label.contains(ClientFaction::Kingdom.name()));
+        assert!(unmet.summary_text.contains("12 / 25 pt"));
+
+        trust.insert(ClientFaction::Kingdom, 25);
+        let met = req.evaluate(&trust, 25);
+        assert!(met.is_met);
+        assert_eq!(met.current, 25);
+        assert!(met.summary_text.contains("25 / 25 pt"));
+    }
+
+    #[test]
+    fn test_promotion_progress_summary_and_is_met_consistency() {
+        use std::collections::HashMap;
+
+        let req_e = PromotionRequirement::for_rank(GuildRank::E).unwrap();
+        let mut trust = HashMap::new();
+        trust.insert(ClientFaction::Kingdom, -5);
+        trust.insert(ClientFaction::Commerce, 10);
+        trust.insert(ClientFaction::Civilian, 20);
+
+        let statuses = req_e.faction_trust_statuses(&trust);
+        assert_eq!(statuses.len(), 1);
+        assert!(statuses[0].is_met);
+        assert!(req_e.is_met(50, &trust, 5, 15));
+
+        let summary = req_e.progress_summary(80, &trust, 3, 10);
+        assert_eq!(summary.len(), 4);
+        assert_eq!(summary[0], ("総合名声".to_string(), 50, 50));
+        assert_eq!(summary[1], ("クエスト完了数".to_string(), 3, 5));
+        assert_eq!(summary[2], ("経過日数".to_string(), 10, 15));
+        assert_eq!(summary[3], ("勢力信頼度（いずれか1勢力）".to_string(), 15, 15));
+
+        // 信頼度が負値の場合、progress_summary 上は 0 にクランプされ is_met は false
+        let mut neg_trust = HashMap::new();
+        neg_trust.insert(ClientFaction::Kingdom, -5);
+        assert!(!req_e.is_met(100, &neg_trust, 10, 30));
+        let neg_summary = req_e.progress_summary(100, &neg_trust, 10, 30);
+        assert_eq!(neg_summary[3], ("勢力信頼度（いずれか1勢力）".to_string(), 0, 15));
+
+        // All 条件 (Aランク) の進捗サマリー
+        let req_a = PromotionRequirement::for_rank(GuildRank::A).unwrap();
+        let mut a_trust = HashMap::new();
+        a_trust.insert(ClientFaction::Kingdom, 70);
+        a_trust.insert(ClientFaction::Commerce, 40);
+        a_trust.insert(ClientFaction::Civilian, 65);
+        assert!(!req_a.is_met(1200, &a_trust, 150, 400));
+        let a_summary = req_a.progress_summary(1200, &a_trust, 150, 400);
+        assert_eq!(a_summary[3], ("勢力信頼度（全勢力）".to_string(), 40, 60));
+
+        // Specific 条件を含むカスタム要件
+        let custom_req = PromotionRequirement {
+            target_rank: GuildRank::C,
+            required_reputation: 100,
+            min_faction_trust: vec![(
+                FactionTrustRequirement::Specific(ClientFaction::Commerce),
+                30,
+            )],
+            required_total_quests: 10,
+            required_min_days: 30,
+        };
+        assert!(custom_req.is_met(100, &a_trust, 10, 30));
+        let custom_summary = custom_req.progress_summary(100, &a_trust, 10, 30);
+        assert_eq!(
+            custom_summary[3],
+            (
+                format!("勢力信頼度（{}）", ClientFaction::Commerce.name()),
+                30,
+                30
+            )
+        );
     }
 }

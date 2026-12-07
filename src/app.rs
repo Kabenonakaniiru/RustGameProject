@@ -87,17 +87,52 @@ impl GuildApp {
 
     /// 現在のスロットに保存（スロット未割り当ての場合はスロット1を使用）
     pub fn save(&mut self) {
+        self.save_to_current_slot_in_dir(std::path::Path::new(core::SAVE_DIR), false);
+    }
+
+    /// 日付を1日進め、条件を満たせば現在スロットへオートセーブを実行する
+    pub fn advance_day(&mut self) {
+        self.advance_day_in_dir(std::path::Path::new(core::SAVE_DIR));
+    }
+
+    /// オートセーブを実行すべき条件を満たしているか判定する
+    #[must_use]
+    pub const fn should_auto_save(&self) -> bool {
+        should_auto_save_on_day(
+            self.state.day,
+            self.settings.auto_save_interval_days,
+            self.state.game_over,
+            self.state.game_cleared,
+        )
+    }
+
+    pub(crate) fn advance_day_in_dir(&mut self, save_dir: &std::path::Path) {
+        let prev_day = self.state.day;
+        self.state.advance_day();
+        self.status_message = None;
+
+        if self.state.day > prev_day && self.should_auto_save() {
+            self.save_to_current_slot_in_dir(save_dir, true);
+        }
+    }
+
+    fn save_to_current_slot_in_dir(&mut self, save_dir: &std::path::Path, is_auto: bool) {
         let slot = if self.current_slot == 0 { 1 } else { self.current_slot };
-        match core::save_game_to_slot(&self.state, slot) {
+        match core::save_game_to_slot_in_dir(&self.state, slot, save_dir) {
             Ok(()) => {
-                let msg = format!("💾 スロット{slot}に保存しました");
-                self.state.add_log(&msg);
-                self.status_message = Some(msg);
                 self.current_slot = slot;
+                if is_auto {
+                    // 日誌は膨張させず、ヘッダーに簡潔な通知のみを表示する
+                    self.status_message = Some(format!("💾 オートセーブ完了 (スロット{slot})"));
+                } else {
+                    let msg = format!("💾 スロット{slot}に保存しました");
+                    self.state.add_log(&msg);
+                    self.status_message = Some(msg);
+                }
             }
             Err(e) => {
-                let msg = format!("❌ セーブ失敗: {e}");
-                self.status_message = Some(msg);
+                let prefix = if is_auto { "オートセーブ失敗" } else { "セーブ失敗" };
+                self.status_message = Some(format!("❌ {prefix}: {e}"));
             }
         }
     }
@@ -240,8 +275,7 @@ impl eframe::App for GuildApp {
                         );
                         match action {
                             crate::ui::components::header::HeaderAction::AdvanceDay => {
-                                self.state.advance_day();
-                                self.status_message = None;
+                                self.advance_day();
                             }
                             crate::ui::components::header::HeaderAction::Save => {
                                 self.save();
@@ -374,5 +408,144 @@ impl eframe::App for GuildApp {
             }
             crate::ui::components::settings::SettingsAction::None => {}
         }
+    }
+}
+
+/// 指定日・間隔・ゲーム進行状態からオートセーブ要否を判定する
+#[must_use]
+pub const fn should_auto_save_on_day(
+    day: u32,
+    interval_days: u32,
+    game_over: bool,
+    game_cleared: bool,
+) -> bool {
+    if game_over || game_cleared || interval_days == 0 {
+        return false;
+    }
+    day > 0 && day.is_multiple_of(interval_days)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn create_temp_save_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "rust_game_project_{name}_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("Failed to create temp save dir");
+        dir
+    }
+
+    #[test]
+    fn test_should_auto_save_on_day_intervals() {
+        // 間隔 0 は無効
+        assert!(!should_auto_save_on_day(10, 0, false, false));
+        assert!(!should_auto_save_on_day(30, 0, false, false));
+
+        // 0 日目は対象外
+        assert!(!should_auto_save_on_day(0, 10, false, false));
+
+        // 間隔 10 日ごとの周期判定
+        for day in 1..=9 {
+            assert!(!should_auto_save_on_day(day, 10, false, false));
+        }
+        assert!(should_auto_save_on_day(10, 10, false, false));
+        assert!(!should_auto_save_on_day(11, 10, false, false));
+        assert!(should_auto_save_on_day(20, 10, false, false));
+
+        // 間隔 1 日ごとなら毎日対象
+        assert!(should_auto_save_on_day(2, 1, false, false));
+
+        // ゲームオーバー・クリア時は間隔に一致しても実行しない
+        assert!(!should_auto_save_on_day(10, 10, true, false));
+        assert!(!should_auto_save_on_day(10, 10, false, true));
+    }
+
+    #[test]
+    fn test_advance_day_triggers_auto_save_on_interval_without_cluttering_logs() {
+        let save_dir = create_temp_save_dir("autosave_interval");
+        let mut app = GuildApp::new();
+        app.settings = UserSettings {
+            auto_save_interval_days: 5,
+            ..UserSettings::default()
+        };
+        app.state = GameState::new_default();
+        app.current_slot = 2;
+
+        // 2〜4日目はオートセーブされない
+        for expected_day in 2..=4 {
+            app.advance_day_in_dir(&save_dir);
+            assert_eq!(app.state.day, expected_day);
+            assert!(app.status_message.is_none());
+            assert!(!core::slot_file_path_in_dir(&save_dir, 2).exists());
+        }
+
+        // 5日目にスロット2へオートセーブされる
+        app.advance_day_in_dir(&save_dir);
+        assert_eq!(app.state.day, 5);
+        assert_eq!(
+            app.status_message.as_deref(),
+            Some("💾 オートセーブ完了 (スロット2)")
+        );
+        let slot_path = core::slot_file_path_in_dir(&save_dir, 2);
+        assert!(slot_path.exists());
+        let loaded = core::load_game(&slot_path).expect("Autosave should be readable");
+        assert_eq!(loaded.day, 5);
+
+        // 日誌には保存通知を追加して膨張させない
+        assert!(
+            !app.state
+                .logs
+                .iter()
+                .any(|log| log.contains("オートセーブ") || log.contains("保存しました"))
+        );
+
+        // 6日目に進むとステータスメッセージはクリアされる
+        app.advance_day_in_dir(&save_dir);
+        assert_eq!(app.state.day, 6);
+        assert!(app.status_message.is_none());
+
+        let _ = std::fs::remove_dir_all(&save_dir);
+    }
+
+    #[test]
+    fn test_advance_day_skips_auto_save_when_disabled_or_game_ended() {
+        let save_dir = create_temp_save_dir("autosave_disabled");
+
+        // 間隔 0 指定時は何日進めても自動保存されない
+        let mut app = GuildApp::new();
+        app.settings = UserSettings {
+            auto_save_interval_days: 0,
+            ..UserSettings::default()
+        };
+        app.state = GameState::new_default();
+        app.current_slot = 1;
+
+        for _ in 0..10 {
+            app.advance_day_in_dir(&save_dir);
+        }
+        assert_eq!(app.state.day, 11);
+        assert!(app.status_message.is_none());
+        assert!(!core::slot_file_path_in_dir(&save_dir, 1).exists());
+
+        // ゲームオーバー時は自動保存されない
+        app.settings.auto_save_interval_days = 5;
+        app.state.day = 9;
+        app.state.game_over = true;
+        app.advance_day_in_dir(&save_dir);
+        assert_eq!(app.state.day, 9);
+        assert!(!core::slot_file_path_in_dir(&save_dir, 1).exists());
+
+        // ゲームクリア時も自動保存されない
+        app.state.game_over = false;
+        app.state.game_cleared = true;
+        app.advance_day_in_dir(&save_dir);
+        assert_eq!(app.state.day, 9);
+        assert!(!core::slot_file_path_in_dir(&save_dir, 1).exists());
+
+        let _ = std::fs::remove_dir_all(&save_dir);
     }
 }

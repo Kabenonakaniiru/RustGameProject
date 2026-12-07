@@ -14,6 +14,9 @@ pub enum ClientFaction {
 }
 
 impl ClientFaction {
+    /// 全発注勢力の一覧（表示・判定順）
+    pub const ALL: [Self; 3] = [Self::Kingdom, Self::Commerce, Self::Civilian];
+
     pub const fn name(&self) -> &'static str {
         match self {
             Self::Kingdom => "王宮・騎士団",

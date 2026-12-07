@@ -140,43 +140,43 @@ fn render_audit_info(ui: &mut egui::Ui, state: &GameState) {
     }
 }
 
+const fn requirement_color(met: bool) -> egui::Color32 {
+    if met {
+        egui::Color32::from_rgb(100, 220, 100)
+    } else {
+        egui::Color32::from_rgb(220, 180, 100)
+    }
+}
+
 fn render_promotion_info(ui: &mut egui::Ui, state: &GameState) {
     ui.heading("🎖️ ギルドランク昇格状況");
     if let Some(next) = state.guild_rank.next_rank() {
         ui.label(format!("目標ランク: {}", next.display_name()));
         if let Some(req) = PromotionRequirement::for_rank(next) {
-            let rep_color = if state.reputation >= req.required_reputation {
-                egui::Color32::from_rgb(100, 220, 100)
-            } else {
-                egui::Color32::from_rgb(220, 180, 100)
-            };
             ui.colored_label(
-                rep_color,
+                requirement_color(state.reputation >= req.required_reputation),
                 format!("・総合名声: {} / {} pt", state.reputation, req.required_reputation),
             );
 
-            let quest_color = if state.total_quests_completed >= req.required_total_quests {
-                egui::Color32::from_rgb(100, 220, 100)
-            } else {
-                egui::Color32::from_rgb(220, 180, 100)
-            };
             ui.colored_label(
-                quest_color,
+                requirement_color(state.total_quests_completed >= req.required_total_quests),
                 format!(
                     "・累計クエスト達成: {} / {} 件",
                     state.total_quests_completed, req.required_total_quests
                 ),
             );
 
-            let days_color = if state.day >= req.required_min_days {
-                egui::Color32::from_rgb(100, 220, 100)
-            } else {
-                egui::Color32::from_rgb(220, 180, 100)
-            };
             ui.colored_label(
-                days_color,
+                requirement_color(state.day >= req.required_min_days),
                 format!("・運営実績日数: {} / {} 日", state.day, req.required_min_days),
             );
+
+            for status in req.faction_trust_statuses(&state.faction_trust) {
+                ui.colored_label(
+                    requirement_color(status.is_met),
+                    format!("・{}", status.summary_text),
+                );
+            }
         }
     } else {
         ui.colored_label(egui::Color32::from_rgb(255, 215, 0), "🏆 最高峰の Sランク（伝説級）ギルドです！");

@@ -12,6 +12,15 @@
   * `src/core/state.rs`: `GameState::ledger_breakdown()` メソッドを追加。
   * `src/ui/views/finance.rs`: 累計サマリーカードと「収支内訳（全期間・累計）」テーブルを `ledger_breakdown()` ベースに統一し、「上納金」行を追加して月次集計と整合させた。
   * Unit テスト 3件追加（計32件全パス）・Clippy ゼロ警告。
+* [x] **A-2: ギルドランク昇格要件UIへの「勢力信頼度」条件の接続**:
+  * `src/core/quest.rs`: `ClientFaction::ALL` 定数を追加。
+  * `src/core/guild_rank.rs`: `FactionTrustStatus` 構造体および `FactionTrustRequirement::evaluate()` / `PromotionRequirement::faction_trust_statuses()` を追加し、`Any` / `All` / `Specific` 全バリアントの達成状況・表示用テキスト算出と `is_met()` / `progress_summary()` を共通接続。
+  * `src/ui/views/overview.rs`: `render_promotion_info()` に勢力信頼度条件の達成・未達の色分け表示を追加。
+  * Unit テスト 4件追加（計36件全パス）・Clippy ゼロ警告。
+* [x] **A-3: 環境設定「オートセーブ間隔（`auto_save_interval_days`）」の実処理接続**:
+  * `src/core/mod.rs`: `slot_file_path_in_dir()` および `save_game_to_slot_in_dir()` を追加し、`save_game_to_slot()` を共通委譲に整理。
+  * `src/app.rs`: `should_auto_save_on_day()` / `GuildApp::should_auto_save()` / `GuildApp::advance_day()` を実装し、`HeaderAction::AdvanceDay` 実行時に `auto_save_interval_days > 0`・周期一致・ゲーム進行可能（非ゲームオーバー／非クリア）を満たす場合に現在スロットへ自動保存。日誌（`state.logs`）を汚さずヘッダーの `status_message` に簡潔通知する仕様へ整理。
+  * Unit テスト 3件追加（計39件全パス）・Clippy ゼロ警告。
 
 ---
 

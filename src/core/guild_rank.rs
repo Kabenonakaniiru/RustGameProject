@@ -106,7 +106,7 @@ pub struct PromotionRequirement {
 }
 
 /// 勢力信頼度の要求条件タイプ
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FactionTrustRequirement {
     /// いずれか1つの勢力が条件を満たす
     Any,
@@ -114,6 +114,80 @@ pub enum FactionTrustRequirement {
     All,
     /// 特定の勢力が条件を満たす
     Specific(ClientFaction),
+}
+
+/// 勢力信頼度条件の達成状況サマリー
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FactionTrustStatus {
+    /// 項目名（`progress_summary` 等で使用）
+    pub label: String,
+    /// 現在の代表値（Any=最高値、All=最低値、Specific=対象勢力の値）
+    pub current: i32,
+    /// 目標信頼度
+    pub required: i32,
+    /// 条件を満たしているか
+    pub is_met: bool,
+    /// UI表示用の詳細テキスト
+    pub summary_text: String,
+}
+
+impl FactionTrustRequirement {
+    /// 勢力信頼度マップに対する達成状況と表示用サマリーを算出
+    pub fn evaluate(
+        &self,
+        faction_trust: &HashMap<ClientFaction, i32>,
+        required: i32,
+    ) -> FactionTrustStatus {
+        match self {
+            Self::Any => {
+                let current = faction_trust.values().copied().max().unwrap_or(0);
+                let is_met = faction_trust.values().any(|&t| t >= required);
+                let label = "勢力信頼度（いずれか1勢力）".to_string();
+                let summary_text = format!("{label}: 最大 {current} / {required} pt");
+                FactionTrustStatus {
+                    label,
+                    current,
+                    required,
+                    is_met,
+                    summary_text,
+                }
+            }
+            Self::All => {
+                let values: Vec<i32> = ClientFaction::ALL
+                    .iter()
+                    .map(|f| faction_trust.get(f).copied().unwrap_or(0))
+                    .collect();
+                let current = values.iter().copied().min().unwrap_or(0);
+                let met_count = values.iter().filter(|&&t| t >= required).count();
+                let total_factions = ClientFaction::ALL.len();
+                let is_met = met_count == total_factions;
+                let label = "勢力信頼度（全勢力）".to_string();
+                let summary_text = format!(
+                    "{label}: 最低 {current} / {required} pt（{met_count}/{total_factions}勢力達成）"
+                );
+                FactionTrustStatus {
+                    label,
+                    current,
+                    required,
+                    is_met,
+                    summary_text,
+                }
+            }
+            Self::Specific(faction) => {
+                let current = faction_trust.get(faction).copied().unwrap_or(0);
+                let is_met = current >= required;
+                let label = format!("勢力信頼度（{}）", faction.name());
+                let summary_text = format!("{label}: {current} / {required} pt");
+                FactionTrustStatus {
+                    label,
+                    current,
+                    required,
+                    is_met,
+                    summary_text,
+                }
+            }
+        }
+    }
 }
 
 impl PromotionRequirement {
@@ -170,6 +244,17 @@ impl PromotionRequirement {
         }
     }
 
+    /// 勢力信頼度条件の達成状況一覧を取得
+    pub fn faction_trust_statuses(
+        &self,
+        faction_trust: &HashMap<ClientFaction, i32>,
+    ) -> Vec<FactionTrustStatus> {
+        self.min_faction_trust
+            .iter()
+            .map(|(req_type, min_trust)| req_type.evaluate(faction_trust, *min_trust))
+            .collect()
+    }
+
     /// 条件を満たしているかチェック
     pub fn is_met(
         &self,
@@ -194,42 +279,20 @@ impl PromotionRequirement {
         }
 
         // 勢力信頼度チェック
-        for (req_type, min_trust) in &self.min_faction_trust {
-            let met = match req_type {
-                FactionTrustRequirement::Any => {
-                    faction_trust.values().any(|&t| t >= *min_trust)
-                }
-                FactionTrustRequirement::All => {
-                    let all_factions = [
-                        ClientFaction::Kingdom,
-                        ClientFaction::Commerce,
-                        ClientFaction::Civilian,
-                    ];
-                    all_factions.iter().all(|f| {
-                        faction_trust.get(f).copied().unwrap_or(0) >= *min_trust
-                    })
-                }
-                FactionTrustRequirement::Specific(faction) => {
-                    faction_trust.get(faction).copied().unwrap_or(0) >= *min_trust
-                }
-            };
-            if !met {
-                return false;
-            }
-        }
-
-        true
+        self.faction_trust_statuses(faction_trust)
+            .iter()
+            .all(|status| status.is_met)
     }
 
     /// 達成度をパーセンテージで表示するための進捗情報
     pub fn progress_summary(
         &self,
         reputation: u32,
-        _faction_trust: &HashMap<ClientFaction, i32>,
+        faction_trust: &HashMap<ClientFaction, i32>,
         total_quests: u32,
         current_day: u32,
     ) -> Vec<(String, u32, u32)> {
-        vec![
+        let mut items = vec![
             (
                 "総合名声".to_string(),
                 reputation.min(self.required_reputation),
@@ -245,6 +308,14 @@ impl PromotionRequirement {
                 current_day.min(self.required_min_days),
                 self.required_min_days,
             ),
-        ]
+        ];
+
+        for status in self.faction_trust_statuses(faction_trust) {
+            let target = status.required.max(0) as u32;
+            let current = status.current.max(0) as u32;
+            items.push((status.label, current.min(target), target));
+        }
+
+        items
     }
 }
