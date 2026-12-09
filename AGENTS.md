@@ -79,13 +79,13 @@ docs/
 
 ## 4. 実装状況と次回作業予定
 
-* 過去フェーズ（Phase 1, Phase 2, Phase 3完了分）の詳細履歴は [docs/CHANGELOG.md](file:///workspaces/rust_game_project/docs/CHANGELOG.md) を参照。
-* **Unit テスト**: 29件全パス状態（2026-11-30 確認）。
+* 過去フェーズ（Phase 1〜3・Phase A完了分）の詳細履歴は [docs/CHANGELOG.md](file:///workspaces/rust_game_project/docs/CHANGELOG.md) を参照。
+* **Unit テスト**: 40件全パス状態（2026-12-09 確認）。
 
 ### 次回作業予定（最優先方針：ダミーデータ・未接続箇所の置換）
 * 細粒度の優先タスク一覧は **[docs/ROADMAP.md](file:///workspaces/rust_game_project/docs/ROADMAP.md)** を参照し、原則 **1タスク＝1セッション** で上から順に進めてください。
-* 直近の着手推奨は **Phase A（A-1〜A-4）**：収支台帳累計の上納金分離、昇格要件UIの信頼度条件接続、オートセーブ接続、月次監査履歴表示。
-* 続けて **Phase B**（戦利品・市場相場・クエスト期限＆更新通知）、**Phase C**（職員効果・雇用解雇・施設拡張）、**Phase D**（地域・シード連動初期生成）へ進みます。
+* Phase A（A-1〜A-4）は完了。直近の着手推奨は **Phase B（B-1〜B-5）**：戦利品ドロップ動的化、市場相場変動、市場UI相場表示、クエスト有効期限＆自動更新通知。
+* 続けて **Phase C**（職員効果・雇用解雇・施設拡張）、**Phase D**（地域・シード連動初期生成）へ進みます。
 
 ---
 

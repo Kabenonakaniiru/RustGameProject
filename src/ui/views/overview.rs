@@ -1,3 +1,4 @@
+use crate::core::audit::{AuditResult, MonthlyAudit, AUDIT_PERIOD_DAYS, MAX_CONSECUTIVE_FAILURES};
 use crate::core::guild_rank::PromotionRequirement;
 use crate::core::GameState;
 use eframe::egui;
@@ -116,9 +117,7 @@ fn render_audit_info(ui: &mut egui::Ui, state: &GameState) {
     ui.heading("⚖️ 冒険者連盟 月次監査");
     let days_left = state.audit.days_until_next_audit(state.day);
     ui.label(format!(
-        "次回監査まで: 残り {} 日 ({} 日周期)",
-        days_left,
-        crate::core::audit::AUDIT_PERIOD_DAYS
+        "次回監査まで: 残り {days_left} 日 ({AUDIT_PERIOD_DAYS} 日周期)"
     ));
     ui.label(format!(
         "今期の依頼達成: {} / {} 件",
@@ -131,13 +130,67 @@ fn render_audit_info(ui: &mut egui::Ui, state: &GameState) {
         ui.colored_label(
             egui::Color32::from_rgb(255, 100, 100),
             format!(
-                "⚠️ 連続未達回数: {} / 3（3回で認可取消）",
-                state.audit.consecutive_failures
+                "⚠️ 連続未達回数: {} / {}（{}回で認可取消）",
+                state.audit.consecutive_failures,
+                MAX_CONSECUTIVE_FAILURES,
+                MAX_CONSECUTIVE_FAILURES,
             ),
         );
     } else {
         ui.colored_label(egui::Color32::from_rgb(100, 220, 100), "連盟認可ステータス: 良好 (問題なし)");
     }
+
+    ui.add_space(6.0);
+    render_audit_history(ui, &state.audit);
+}
+
+const fn audit_result_badge(result: AuditResult) -> (egui::Color32, &'static str) {
+    match result {
+        AuditResult::Pass => (egui::Color32::from_rgb(100, 220, 100), "✅"),
+        AuditResult::Warning => (egui::Color32::from_rgb(255, 190, 80), "⚠️"),
+        AuditResult::Fail => (egui::Color32::from_rgb(255, 100, 100), "❌"),
+    }
+}
+
+fn render_audit_history(ui: &mut egui::Ui, audit: &MonthlyAudit) {
+    ui.collapsing(format!("📜 直近の監査履歴 ({}件)", audit.history.len()), |ui| {
+        if audit.history.is_empty() {
+            ui.colored_label(
+                egui::Color32::GRAY,
+                format!("まだ監査履歴はありません（初回監査は{AUDIT_PERIOD_DAYS}日目）。"),
+            );
+            return;
+        }
+
+        egui::Grid::new("audit_history_grid")
+            .striped(true)
+            .spacing([12.0, 4.0])
+            .show(ui, |ui| {
+                ui.strong("監査日");
+                ui.strong("判定");
+                ui.strong("納付額");
+                ui.strong("達成件数");
+                ui.end_row();
+
+                for report in audit.recent_history() {
+                    ui.label(format!("{}日目", report.audit_day));
+
+                    let (color, icon) = audit_result_badge(report.result);
+                    ui.colored_label(color, format!("{icon} {}", report.result.display_name()))
+                        .on_hover_text(&report.message);
+
+                    ui.label(format!(
+                        "{} / {} G",
+                        report.tribute_paid, report.tribute_required
+                    ));
+                    ui.label(format!(
+                        "{} / {} 件",
+                        report.quests_completed, report.quests_required
+                    ));
+                    ui.end_row();
+                }
+            });
+    });
 }
 
 const fn requirement_color(met: bool) -> egui::Color32 {

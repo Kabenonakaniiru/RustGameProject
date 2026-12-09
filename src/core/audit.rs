@@ -5,6 +5,8 @@ use super::guild_rank::GuildRank;
 pub const AUDIT_PERIOD_DAYS: u32 = 30;
 /// ゲームオーバーまでの連続未達上限
 pub const MAX_CONSECUTIVE_FAILURES: u32 = 3;
+/// 保持する監査履歴の最大件数
+pub const MAX_AUDIT_HISTORY: usize = 5;
 
 /// 月次監査の判定結果
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -150,9 +152,9 @@ impl MonthlyAudit {
             message,
         };
 
-        // 履歴に追加（最大5件保持）
+        // 履歴に追加（最大 MAX_AUDIT_HISTORY 件保持）
         self.history.push(report.clone());
-        if self.history.len() > 5 {
+        if self.history.len() > MAX_AUDIT_HISTORY {
             self.history.remove(0);
         }
 
@@ -161,6 +163,11 @@ impl MonthlyAudit {
         self.quests_completed_this_period = 0;
 
         report
+    }
+
+    /// 直近の監査履歴を新しい順で取得
+    pub fn recent_history(&self) -> impl Iterator<Item = &AuditReport> {
+        self.history.iter().rev()
     }
 
     /// ゲームオーバー判定（連続未達が上限に達したか）
@@ -172,5 +179,43 @@ impl MonthlyAudit {
     pub const fn days_until_next_audit(&self, current_day: u32) -> u32 {
         let next_audit_day = self.last_audit_day + AUDIT_PERIOD_DAYS;
         next_audit_day.saturating_sub(current_day)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_audit_history_records_pass_warning_fail_and_caps_at_max() {
+        let mut audit = MonthlyAudit::new();
+
+        // 1回目: 合格（30日目）
+        audit.record_quest_completion();
+        let r1 = audit.execute_audit(30, GuildRank::F, 500);
+        assert_eq!(r1.result, AuditResult::Pass);
+
+        // 2回目: 警告（60日目、Dランク要件3件中1件のみ、資金は十分）
+        audit.record_quest_completion();
+        let r2 = audit.execute_audit(60, GuildRank::D, 1000);
+        assert_eq!(r2.result, AuditResult::Warning);
+        assert_eq!(r2.tribute_paid, 400);
+        assert_eq!(r2.tribute_required, 400);
+        assert_eq!(r2.quests_completed, 1);
+        assert_eq!(r2.quests_required, 3);
+
+        // 3回目〜6回目: 未達（資金不足）
+        for i in 3..=6 {
+            let day = i * 30;
+            let r = audit.execute_audit(day, GuildRank::F, 40);
+            assert_eq!(r.result, AuditResult::Fail);
+            assert_eq!(r.tribute_paid, 40);
+            assert_eq!(r.tribute_required, 100);
+        }
+
+        // 履歴は最大 MAX_AUDIT_HISTORY (5) 件で古いものから押し出される
+        assert_eq!(audit.history.len(), MAX_AUDIT_HISTORY);
+        let recent_days: Vec<u32> = audit.recent_history().map(|r| r.audit_day).collect();
+        assert_eq!(recent_days, vec![180, 150, 120, 90, 60]);
     }
 }

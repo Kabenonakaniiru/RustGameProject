@@ -21,6 +21,10 @@
   * `src/core/mod.rs`: `slot_file_path_in_dir()` および `save_game_to_slot_in_dir()` を追加し、`save_game_to_slot()` を共通委譲に整理。
   * `src/app.rs`: `should_auto_save_on_day()` / `GuildApp::should_auto_save()` / `GuildApp::advance_day()` を実装し、`HeaderAction::AdvanceDay` 実行時に `auto_save_interval_days > 0`・周期一致・ゲーム進行可能（非ゲームオーバー／非クリア）を満たす場合に現在スロットへ自動保存。日誌（`state.logs`）を汚さずヘッダーの `status_message` に簡潔通知する仕様へ整理。
   * Unit テスト 3件追加（計39件全パス）・Clippy ゼロ警告。
+* [x] **A-4: 月次監査履歴（`audit.history`）のUI表示接続**:
+  * `src/core/audit.rs`: `MAX_AUDIT_HISTORY` 定数（5件）および `MonthlyAudit::recent_history()`（新しい順イテレータ）を追加。
+  * `src/ui/views/overview.rs`: `render_audit_info()` 内に折りたたみ一覧（`render_audit_history()`）を追加し、監査日・判定（`合格`/`警告`/`未達` の色分け＋アイコン、ホバーで詳細メッセージ表示）・納付額・達成件数を表示。
+  * Unit テスト 1件追加（計40件全パス）・Clippy ゼロ警告。
 
 ---
 
