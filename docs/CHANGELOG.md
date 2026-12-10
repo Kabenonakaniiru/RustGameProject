@@ -4,6 +4,16 @@
 
 ---
 
+## Phase B（2026-12-11〜）
+
+### 完了
+* [x] **B-1: クエスト戦利品ドロップテーブルの動的化**:
+  * `src/core/quest.rs`: `LootTemplate` およびスキル系統別6種（`MONSTER_PART_LOOT` / `HIDE_AND_PLUME_LOOT` / `ARCANE_LOOT` / `RELIC_LOOT` / `HERB_LOOT` / `ORE_LOOT`）・勢力別3種（`KINGDOM_BONUS_LOOT` / `COMMERCE_BONUS_LOOT` / `CIVILIAN_BONUS_LOOT`）の動的戦利品プールを実装。
+  * `generate_quest_loot()` / `Quest::generate_loot()` を新設し、難易度（`F〜S`）・推奨スキル・勢力・成否に応じた素材選定・数量＆単価スケーリング（大成功時は品質ボーナス付き主戦利品＋勢力別秘宝の2種ドロップ）を実装して `Quest::resolve()` に接続。旧 `default_loot_name()` を撤去。
+  * Unit テスト 3件追加（計43件全パス）・Clippy ゼロ警告。
+
+---
+
 ## Phase A（2026-12-06〜）
 
 ### 完了
