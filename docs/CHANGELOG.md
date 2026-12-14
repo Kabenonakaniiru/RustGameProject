@@ -11,6 +11,10 @@
   * `src/core/quest.rs`: `LootTemplate` およびスキル系統別6種（`MONSTER_PART_LOOT` / `HIDE_AND_PLUME_LOOT` / `ARCANE_LOOT` / `RELIC_LOOT` / `HERB_LOOT` / `ORE_LOOT`）・勢力別3種（`KINGDOM_BONUS_LOOT` / `COMMERCE_BONUS_LOOT` / `CIVILIAN_BONUS_LOOT`）の動的戦利品プールを実装。
   * `generate_quest_loot()` / `Quest::generate_loot()` を新設し、難易度（`F〜S`）・推奨スキル・勢力・成否に応じた素材選定・数量＆単価スケーリング（大成功時は品質ボーナス付き主戦利品＋勢力別秘宝の2種ドロップ）を実装して `Quest::resolve()` に接続。旧 `default_loot_name()` を撤去。
   * Unit テスト 3件追加（計43件全パス）・Clippy ゼロ警告。
+* [x] **B-2: 市場相場の変動ロジック・在庫スタック統合・買取コスト整合（コア）**:
+  * `src/core/inventory.rs`: `MARKET_CATEGORIES`・`MarketTrend`・`default_market_multipliers()`・`fluctuate_market_multipliers()`（平均 1.0 回帰付き決定論的ランダムウォーク、0.70〜1.45倍）・`InventoryValuation` / `evaluate_inventory()`・`add_or_merge_inventory_item()`（同一品名・カテゴリの数量合算＆加重平均単価スタック統合）および相場反映価格計算メソッド（`effective_market_price`, `effective_unit_profit`, `effective_total_value`, `total_buy_cost`, `effective_total_profit`）を実装。
+  * `src/core/state.rs` & `src/core/mod.rs`: `GameState` に `market_multipliers`（`#[serde(default = "default_market_multipliers")]`）と評価・照会ヘルパーを追加し、`advance_day()` での日次相場変動、`resolve_completed_quest()` での在庫スタック統合、`sell_item()` / `sell_all_items()` での現在相場倍率反映と損益ログ出力を接続。
+  * Unit テスト 6件追加（`inventory` 3件 + `core` 3件、計49件全パス）・Clippy ゼロ警告。
 
 ---
 

@@ -7,7 +7,11 @@ use super::adventurer::{generate_recruit, Adventurer, AdventurerStatus, DeathCau
 use super::audit::MonthlyAudit;
 use super::finance::{build_ledger_breakdown, LedgerBreakdown, LedgerEntry, LedgerKind, Staff};
 use super::guild_rank::{GuildRank, PromotionRequirement};
-use super::inventory::InventoryItem;
+use super::inventory::{
+    add_or_merge_inventory_item, category_multiplier, default_market_multipliers,
+    evaluate_inventory, fluctuate_market_multipliers, InventoryItem, InventoryValuation,
+    MarketTrend,
+};
 use super::meta::HallOfFameAdventurer;
 use super::party::Party;
 use super::quest::{generate_quest, ClientFaction, Quest, QuestDifficulty, QuestReport};
@@ -47,6 +51,9 @@ pub struct GameState {
     pub adventurers: Vec<Adventurer>,
     pub parties: Vec<Party>,
     pub inventory: Vec<InventoryItem>,
+    // カテゴリ別の市場相場倍率（1.00 = 平常、日次で緩やかに変動）
+    #[serde(default = "default_market_multipliers")]
+    pub market_multipliers: HashMap<String, f64>,
     pub quests: Vec<Quest>,
     pub staff_list: Vec<Staff>,
     pub training_dojo: TrainingDojo,
@@ -268,6 +275,7 @@ impl GameState {
             adventurers,
             parties: vec![first_party],
             inventory,
+            market_multipliers: default_market_multipliers(),
             quests,
             staff_list,
             training_dojo: TrainingDojo::new(),
@@ -339,6 +347,26 @@ impl GameState {
             + self.daily_utility
             + self.daily_staff_salary()
             + self.training_dojo.daily_salary_total()
+    }
+
+    /// 指定カテゴリの現在市場相場倍率を取得する（未登録は 1.00）
+    pub fn market_multiplier(&self, category: &str) -> f64 {
+        category_multiplier(&self.market_multipliers, category)
+    }
+
+    /// 指定カテゴリの現在市場相場トレンドを取得する
+    pub fn market_trend(&self, category: &str) -> MarketTrend {
+        MarketTrend::from_multiplier(self.market_multiplier(category))
+    }
+
+    /// 指定アイテムの現在相場を反映した1個あたりの実売却単価を取得する
+    pub fn effective_item_sell_price(&self, item: &InventoryItem) -> i64 {
+        item.effective_market_price(self.market_multiplier(&item.category))
+    }
+
+    /// 現在の相場倍率を反映した倉庫在庫全体の評価サマリーを取得する
+    pub fn inventory_valuation(&self) -> InventoryValuation {
+        evaluate_inventory(&self.inventory, &self.market_multipliers)
     }
 
     /// 収支台帳（旧セーブ互換フォールバック付き）から種別ごとの全期間累計内訳を算出する
@@ -441,6 +469,9 @@ impl GameState {
         if self.day.is_multiple_of(7) {
             self.maybe_generate_recruit();
         }
+
+        // 10. 市場相場の日次変動
+        fluctuate_market_multipliers(&mut self.market_multipliers, &mut self.rng);
     }
 
     /// クエスト完了の判定・報酬精算・負傷戦死処理
@@ -485,11 +516,11 @@ impl GameState {
             let current_trust = self.faction_trust.entry(quest_faction).or_insert(0);
             *current_trust = (*current_trust + resolution.trust_change).clamp(-100, 100);
 
-            // 戦利品の入庫
+            // 戦利品の入庫（同名・同カテゴリはスタック統合）
             let mut loot_items = Vec::new();
             for item in resolution.loot_items {
                 loot_items.push(item.name.clone());
-                self.inventory.push(item);
+                add_or_merge_inventory_item(&mut self.inventory, item);
             }
 
             // ログ記録
@@ -856,14 +887,21 @@ impl GameState {
         self.dispatch_quest_party(quest_idx, party_id).is_ok()
     }
 
-    /// 指定インデックスのアイテムを1個売却
+    /// 指定インデックスのアイテムを1個売却（現在市場相場倍率を反映）
     pub fn sell_item(&mut self, idx: usize) -> Option<i64> {
         if idx >= self.inventory.len() {
             return None;
         }
+        if self.inventory[idx].count == 0 {
+            self.inventory.remove(idx);
+            return None;
+        }
 
-        let revenue = self.inventory[idx].market_price;
-        let item_name = self.inventory[idx].name.clone();
+        let item = &self.inventory[idx];
+        let multiplier = self.market_multiplier(&item.category);
+        let revenue = item.effective_market_price(multiplier);
+        let profit = item.effective_unit_profit(multiplier);
+        let item_name = item.name.clone();
         self.gold += revenue;
         self.total_sales_revenue += revenue;
         self.ledger.push(LedgerEntry::new(self.day, LedgerKind::SalesRevenue, revenue));
@@ -874,18 +912,17 @@ impl GameState {
         }
 
         self.add_log(format!(
-            "【売却】『{item_name}』を1個市場へ売却し、{revenue} G を得ました。"
+            "【売却】『{item_name}』を1個市場へ売却し、{revenue} G（相場 {}%、損益 {profit:+} G）を得ました。",
+            (multiplier * 100.0).round() as i64,
         ));
 
         Some(revenue)
     }
 
-    /// 全在庫を一括売却
+    /// 全在庫を一括売却（現在市場相場倍率を反映）
     pub fn sell_all_items(&mut self) -> i64 {
-        let mut total_earn = 0;
-        for item in &self.inventory {
-            total_earn += item.total_market_value();
-        }
+        let valuation = self.inventory_valuation();
+        let total_earn = valuation.total_effective_value;
 
         if total_earn > 0 {
             self.gold += total_earn;
@@ -893,7 +930,8 @@ impl GameState {
             self.ledger.push(LedgerEntry::new(self.day, LedgerKind::SalesRevenue, total_earn));
             self.inventory.clear();
             self.add_log(format!(
-                "【一括売却】全在庫を市場へ売却し、合計 {total_earn} G を得ました！"
+                "【一括売却】全在庫を市場へ売却し、合計 {total_earn} G（見込損益 {:+} G）を得ました！",
+                valuation.total_expected_profit
             ));
         }
 
