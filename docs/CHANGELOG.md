@@ -15,6 +15,10 @@
   * `src/core/inventory.rs`: `MARKET_CATEGORIES`・`MarketTrend`・`default_market_multipliers()`・`fluctuate_market_multipliers()`（平均 1.0 回帰付き決定論的ランダムウォーク、0.70〜1.45倍）・`InventoryValuation` / `evaluate_inventory()`・`add_or_merge_inventory_item()`（同一品名・カテゴリの数量合算＆加重平均単価スタック統合）および相場反映価格計算メソッド（`effective_market_price`, `effective_unit_profit`, `effective_total_value`, `total_buy_cost`, `effective_total_profit`）を実装。
   * `src/core/state.rs` & `src/core/mod.rs`: `GameState` に `market_multipliers`（`#[serde(default = "default_market_multipliers")]`）と評価・照会ヘルパーを追加し、`advance_day()` での日次相場変動、`resolve_completed_quest()` での在庫スタック統合、`sell_item()` / `sell_all_items()` での現在相場倍率反映と損益ログ出力を接続。
   * Unit テスト 6件追加（`inventory` 3件 + `core` 3件、計49件全パス）・Clippy ゼロ警告。
+* [x] **B-3: 倉庫・市場売買画面（`market.rs`）の相場表示＆Actionパターン対応**:
+  * `src/core/state.rs` & `src/core/mod.rs`: 任意個数売却 `sell_item_quantity()` と品目スタック全数売却 `sell_item_all()` を追加（`sell_item()` を共通委譲に整理）。
+  * `src/ui/views/market.rs`: `MarketAction`（`SellOne` / `SellStack` / `SellAll`）および `&GameState` 読み取り専用の `render_contents()` ＋描画後一括適用 `apply_market_actions()` による Action パターンへ刷新。倉庫評価・推定総資産サマリーカード、8カテゴリ別市場相場ボード（高騰〜低迷の色分け＆基準比 `%`・在庫個数表示）、品目別の現在相場・基準単価・実売却単価・見込損益・在庫見込額・全数売却ボタンを実装。
+  * Unit テスト 3件追加（`core` 1件 + `market` 2件、計52件全パス）・Clippy ゼロ警告。
 
 ---
 

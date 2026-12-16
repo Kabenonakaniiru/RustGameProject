@@ -927,4 +927,33 @@ mod tests {
         assert_eq!(loaded.market_multipliers, inventory::default_market_multipliers());
         assert_eq!(loaded.market_trend("魔物部位"), MarketTrend::Normal);
     }
+
+    #[test]
+    fn test_sell_item_quantity_and_sell_item_all() {
+        let mut state = GameState::new_default();
+        state.market_multipliers.insert("魔物部位".to_string(), 1.20);
+
+        let initial_len = state.inventory.len();
+        let item = state.inventory[0].clone();
+        let expected_unit = item.effective_market_price(1.20);
+        let gold_before = state.gold;
+
+        // 3個売却
+        let rev_partial = state.sell_item_quantity(0, 3).expect("Should sell 3 units");
+        assert_eq!(rev_partial, expected_unit * 3);
+        assert_eq!(state.inventory[0].count, item.count - 3);
+        assert_eq!(state.gold, gold_before + rev_partial);
+
+        // 残りを全数売却すると行ごと削除される
+        let remaining = state.inventory[0].count;
+        let rev_rest = state.sell_item_all(0).expect("Should sell remaining stack");
+        assert_eq!(rev_rest, expected_unit * i64::from(remaining));
+        assert_eq!(state.inventory.len(), initial_len - 1);
+        assert_eq!(state.total_sales_revenue, rev_partial + rev_rest);
+
+        // 範囲外や数量0は None
+        assert_eq!(state.sell_item_quantity(999, 1), None);
+        assert_eq!(state.sell_item_quantity(0, 0), None);
+        assert_eq!(state.sell_item_all(999), None);
+    }
 }

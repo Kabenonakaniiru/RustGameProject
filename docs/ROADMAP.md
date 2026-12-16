@@ -48,7 +48,7 @@
   - **対象**: `src/core/inventory.rs`, `src/core/state.rs`, `src/core/mod.rs`
   - **完了条件**: 日数経過で売却予想額が変動し、同名戦利品がスタック合算され、相場反映後の `sell_item` / `sell_all_items` の Unit テストがパスすること。
 
-- [ ] **B-3: 倉庫・市場売買画面（`market.rs`）の相場表示＆Actionパターン対応**
+- [x] **B-3: 倉庫・市場売買画面（`market.rs`）の相場表示＆Actionパターン対応**
   - **対象**: `src/ui/views/market.rs`
   - **現状の問題**: 固定単価テーブルを並べるのみで、相場の騰落や総資産見込みが表示されておらず、描画中に直接 `state.sell_item()` 等を呼び出している。
   - **作業内容**:

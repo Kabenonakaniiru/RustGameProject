@@ -887,8 +887,8 @@ impl GameState {
         self.dispatch_quest_party(quest_idx, party_id).is_ok()
     }
 
-    /// 指定インデックスのアイテムを1個売却（現在市場相場倍率を反映）
-    pub fn sell_item(&mut self, idx: usize) -> Option<i64> {
+    /// 指定インデックスのアイテムを指定個数売却（現在市場相場倍率を反映）
+    pub fn sell_item_quantity(&mut self, idx: usize, quantity: u32) -> Option<i64> {
         if idx >= self.inventory.len() {
             return None;
         }
@@ -896,27 +896,49 @@ impl GameState {
             self.inventory.remove(idx);
             return None;
         }
+        if quantity == 0 {
+            return None;
+        }
 
+        let sell_count = quantity.min(self.inventory[idx].count);
         let item = &self.inventory[idx];
         let multiplier = self.market_multiplier(&item.category);
-        let revenue = item.effective_market_price(multiplier);
-        let profit = item.effective_unit_profit(multiplier);
+        let unit_price = item.effective_market_price(multiplier);
+        let unit_profit = item.effective_unit_profit(multiplier);
+        let revenue = unit_price * i64::from(sell_count);
+        let profit = unit_profit * i64::from(sell_count);
         let item_name = item.name.clone();
+
         self.gold += revenue;
         self.total_sales_revenue += revenue;
         self.ledger.push(LedgerEntry::new(self.day, LedgerKind::SalesRevenue, revenue));
 
-        self.inventory[idx].count -= 1;
+        self.inventory[idx].count -= sell_count;
         if self.inventory[idx].count == 0 {
             self.inventory.remove(idx);
         }
 
         self.add_log(format!(
-            "【売却】『{item_name}』を1個市場へ売却し、{revenue} G（相場 {}%、損益 {profit:+} G）を得ました。",
+            "【売却】『{item_name}』を{sell_count}個市場へ売却し、{revenue} G（相場 {}%、損益 {profit:+} G）を得ました。",
             (multiplier * 100.0).round() as i64,
         ));
 
         Some(revenue)
+    }
+
+    /// 指定インデックスのアイテムを1個売却（現在市場相場倍率を反映）
+    pub fn sell_item(&mut self, idx: usize) -> Option<i64> {
+        self.sell_item_quantity(idx, 1)
+    }
+
+    /// 指定インデックスのアイテム在庫をすべて売却（現在市場相場倍率を反映）
+    pub fn sell_item_all(&mut self, idx: usize) -> Option<i64> {
+        let count = self.inventory.get(idx)?.count;
+        if count == 0 {
+            self.inventory.remove(idx);
+            return None;
+        }
+        self.sell_item_quantity(idx, count)
     }
 
     /// 全在庫を一括売却（現在市場相場倍率を反映）
