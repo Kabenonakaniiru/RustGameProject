@@ -56,7 +56,7 @@
     - `MarketAction` enum を導入して `AGENTS.md` 準拠の Action パターンへ整理する。
   - **完了条件**: 相場に応じた売却判断ができる表示になり、Clippy ゼロ警告で動作すること。
 
-- [ ] **B-4: 完了クエストの撤去・掲示期限・自動入れ替え**
+- [x] **B-4: 完了クエストの撤去・掲示期限・自動入れ替え**
   - **対象**: `src/core/quest.rs`, `src/core/state.rs`, `src/core/adventurer.rs`, `src/core/mod.rs`
   - **現状の問題**:
     - `resolve_completed_quest()` が完了後に `is_dispatched = false` へ戻すだけで `self.quests` から削除しないため、同じクエストを毎日無限周回でき、さらに8件溜まると `refill_quests()` が新規補充を停止してしまう。

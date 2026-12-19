@@ -119,6 +119,22 @@ pub struct QuestReport {
     pub completed_day: u32,
 }
 
+/// 既存セーブ互換用のデフォルト掲示期限（日数）
+pub const DEFAULT_QUEST_EXPIRY_DAYS: u32 = 14;
+
+const fn default_quest_expiry_days() -> u32 {
+    DEFAULT_QUEST_EXPIRY_DAYS
+}
+
+/// 難易度に応じた初期掲示期限（日数）
+pub const fn default_expiry_days_for_difficulty(difficulty: QuestDifficulty) -> u32 {
+    match difficulty {
+        QuestDifficulty::F | QuestDifficulty::E => 10,
+        QuestDifficulty::D | QuestDifficulty::C => 14,
+        QuestDifficulty::B | QuestDifficulty::A | QuestDifficulty::S => 21,
+    }
+}
+
 /// クエスト定義
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Quest {
@@ -131,6 +147,8 @@ pub struct Quest {
     pub reward_estimate: i64,
     pub days_required: u32,
     pub days_remaining: u32,
+    #[serde(default = "default_quest_expiry_days")]
+    pub days_until_expiry: u32,
     pub is_dispatched: bool,
     pub assigned_party_id: Option<u64>,
     pub assigned_party_name: Option<String>,
@@ -158,6 +176,7 @@ impl Quest {
             reward_estimate,
             days_required,
             days_remaining: 0,
+            days_until_expiry: default_expiry_days_for_difficulty(difficulty),
             is_dispatched: false,
             assigned_party_id: None,
             assigned_party_name: None,

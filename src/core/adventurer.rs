@@ -146,7 +146,7 @@ pub enum DeathCause {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AdventurerStatus {
     Standby,                          // 待機中
-    OnQuest { quest_id: usize },      // クエスト派遣中
+    OnQuest { quest_id: u64 },        // クエスト派遣中（Quest.idを参照）
     Training,                         // 訓練所で指導・特訓中
     Injured { days_remaining: u32 },  // 負傷療養中
     Retired,                          // 現役引退（教官雇用可能）

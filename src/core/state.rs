@@ -428,21 +428,43 @@ impl GameState {
             self.add_log(msg);
         }
 
-        // 4. クエストの進行と成否判定
-        let mut completed_quest_indices = Vec::new();
+        // 4. クエストの進行・完了撤去・未受注期限切れ取り下げ
+        let mut completed_quest_ids = Vec::new();
+        let mut expired_quest_ids = Vec::new();
 
-        for (idx, quest) in self.quests.iter_mut().enumerate() {
+        for quest in &mut self.quests {
             if quest.is_dispatched {
                 if quest.days_remaining > 1 {
                     quest.days_remaining -= 1;
                 } else {
-                    completed_quest_indices.push(idx);
+                    completed_quest_ids.push(quest.id);
                 }
+            } else if quest.days_until_expiry > 1 {
+                quest.days_until_expiry -= 1;
+            } else {
+                expired_quest_ids.push(quest.id);
             }
         }
 
-        for idx in completed_quest_indices {
-            self.resolve_completed_quest(idx);
+        for quest_id in completed_quest_ids {
+            self.resolve_completed_quest(quest_id);
+        }
+
+        if !expired_quest_ids.is_empty() {
+            let mut expired_titles = Vec::new();
+            self.quests.retain(|quest| {
+                if expired_quest_ids.contains(&quest.id) {
+                    expired_titles.push(quest.title.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+            for title in expired_titles {
+                self.add_log(format!(
+                    "【依頼取消】クエスト『{title}』は掲示期限切れのため取り下げられました。"
+                ));
+            }
         }
 
         // 5. 1年経過（新年に突入したタイミング）の加齢・老衰処理
@@ -474,16 +496,18 @@ impl GameState {
         fluctuate_market_multipliers(&mut self.market_multipliers, &mut self.rng);
     }
 
-    /// クエスト完了の判定・報酬精算・負傷戦死処理
-    fn resolve_completed_quest(&mut self, quest_idx: usize) {
-        let (party_id, quest_title, quest_faction) = {
-            let quest = &mut self.quests[quest_idx];
-            quest.is_dispatched = false;
-            quest.days_remaining = 0;
-            let p_id = quest.assigned_party_id.take();
-            let _ = quest.assigned_party_name.take();
-            (p_id, quest.title.clone(), quest.faction)
+    /// クエスト完了の判定・報酬精算・負傷戦死処理・掲示板からの撤去
+    fn resolve_completed_quest(&mut self, quest_id: u64) {
+        let Some(quest_pos) = self.quests.iter().position(|q| q.id == quest_id) else {
+            return;
         };
+        let mut quest = self.quests.remove(quest_pos);
+        quest.is_dispatched = false;
+        quest.days_remaining = 0;
+        let party_id = quest.assigned_party_id.take();
+        let _ = quest.assigned_party_name.take();
+        let quest_title = quest.title.clone();
+        let quest_faction = quest.faction;
 
         let party_idx = party_id.and_then(|id| self.parties.iter().position(|p| p.id == id));
 
@@ -491,7 +515,6 @@ impl GameState {
             let resolution = {
                 let party = &mut self.parties[p_idx];
                 party.completed_quests += 1;
-                let quest = &self.quests[quest_idx];
                 quest.resolve(party, &self.adventurers, &mut self.rng)
             };
 
@@ -578,7 +601,7 @@ impl GameState {
             // 無事なメンバーは待機中に復帰
             for &m_id in &self.parties[p_idx].member_ids {
                 if let Some(adv) = self.adventurers.iter_mut().find(|a| a.id == m_id)
-                    && matches!(adv.status, AdventurerStatus::OnQuest { .. }) {
+                    && matches!(adv.status, AdventurerStatus::OnQuest { quest_id: qid } if qid == quest_id) {
                         adv.status = AdventurerStatus::Standby;
                         adv.completed_quests += 1;
                     }
@@ -831,6 +854,10 @@ impl GameState {
         if quest_idx >= self.quests.len() {
             return Err("クエストが存在しません");
         }
+        if self.quests[quest_idx].is_dispatched {
+            return Err("このクエストは既に派遣中です");
+        }
+        let quest_id = self.quests[quest_idx].id;
 
         let party = self.parties.iter().find(|p| p.id == party_id).ok_or("パーティが存在しません")?;
         if party.member_ids.is_empty() {
@@ -845,10 +872,10 @@ impl GameState {
             }
         }
 
-        // 冒険者を派遣中状態に
+        // 冒険者を派遣中状態に（配列インデックスではなく Quest.id を保持）
         for &m_id in &party.member_ids {
             if let Some(adv) = self.adventurers.iter_mut().find(|a| a.id == m_id) {
-                adv.status = AdventurerStatus::OnQuest { quest_id: quest_idx };
+                adv.status = AdventurerStatus::OnQuest { quest_id };
             }
         }
 

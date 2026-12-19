@@ -418,6 +418,15 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
                     );
                 } else {
                     ui.label("状態: 受注可能");
+                    let expiry_color = if quest.days_until_expiry <= 3 {
+                        egui::Color32::from_rgb(255, 130, 100)
+                    } else {
+                        egui::Color32::from_rgb(180, 180, 180)
+                    };
+                    ui.colored_label(
+                        expiry_color,
+                        format!("（掲示期限: 残{}日）", quest.days_until_expiry),
+                    );
                     if available_parties.is_empty() {
                         ui.colored_label(
                             egui::Color32::from_rgb(180, 180, 180),

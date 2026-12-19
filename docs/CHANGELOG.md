@@ -19,6 +19,12 @@
   * `src/core/state.rs` & `src/core/mod.rs`: 任意個数売却 `sell_item_quantity()` と品目スタック全数売却 `sell_item_all()` を追加（`sell_item()` を共通委譲に整理）。
   * `src/ui/views/market.rs`: `MarketAction`（`SellOne` / `SellStack` / `SellAll`）および `&GameState` 読み取り専用の `render_contents()` ＋描画後一括適用 `apply_market_actions()` による Action パターンへ刷新。倉庫評価・推定総資産サマリーカード、8カテゴリ別市場相場ボード（高騰〜低迷の色分け＆基準比 `%`・在庫個数表示）、品目別の現在相場・基準単価・実売却単価・見込損益・在庫見込額・全数売却ボタンを実装。
   * Unit テスト 3件追加（`core` 1件 + `market` 2件、計52件全パス）・Clippy ゼロ警告。
+* [x] **B-4: 完了クエストの撤去・掲示期限・自動入れ替え**:
+  * `src/core/adventurer.rs`: `AdventurerStatus::OnQuest { quest_id: u64 }` へ変更し、配列インデックスではなく `Quest.id` を参照する型安全な構造へ整理。
+  * `src/core/quest.rs`: `DEFAULT_QUEST_EXPIRY_DAYS`（14日）および難易度別掲示期限 `default_expiry_days_for_difficulty()`（F/E: 10日, D/C: 14日, B〜S: 21日）を導入し、`Quest::days_until_expiry`（`#[serde(default = "default_quest_expiry_days")]`）を追加。
+  * `src/core/state.rs`: `dispatch_quest_party()` に二重派遣防止と `Quest.id` 保存を追加。`resolve_completed_quest(quest_id)` で完了クエストを `remove()` して掲示板から撤去し、`advance_day()` で未受注の期限切れ依頼を `retain()` 取り下げ＆ログ通知（派遣中は期限切れ対象外）するよう更新。
+  * `src/ui/views/quests.rs`: 未受注クエストに掲示期限（残り3日以下で色変化）を表示。
+  * `src/core/mod.rs`: 既存テストを新仕様へ更新し、期限切れ入れ替え・同時完了のインデックス非依存性・旧セーブ後方互換の Unit テスト 3件を追加（計55件全パス）・Clippy ゼロ警告。
 
 ---
 
