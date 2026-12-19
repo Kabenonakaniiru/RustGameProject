@@ -36,6 +36,42 @@
 
 ---
 
+## 開発効率化・リファクタリング（優先順・2026-12-20〜着手予定）
+
+今後の開発速度・コンテキスト効率・保守性を高めるため、以下の順で着手します（`OPT-1` → `OPT-2` の後に機能タスク B-5〜 と組み合わせても可）。
+
+- [ ] **OPT-1: ツール系スクリプト整備（`verify.sh` 出力スリム化 ＋ `next-task.sh` 追加）**
+  - **対象**: `.agents/skills/roadmap-task/scripts/verify.sh`, `.agents/skills/roadmap-task/scripts/next-task.sh`, `.agents/skills/roadmap-task/SKILL.md`
+  - **作業内容**:
+    - `verify.sh` の通常出力をコンパクト化（失敗時は詳細表示、成功時はテスト件数サマリーを表示）。
+    - `docs/ROADMAP.md` の先頭未完了 `- [ ]` 項目ブロックのみを抽出する `next-task.sh` を追加。
+    - （任意）`AGENTS.md` の記載テスト件数と実テスト件数のズレ警告を追加。
+  - **完了条件**: 1コマンドで次タスク抽出および検証サマリー確認ができ、Clippy・テストに問題がないこと。
+
+- [ ] **OPT-2: コア共通化3点セット（`record_transaction` / `alloc_entity_id` / レガシーセーブ互換テストヘルパー）**
+  - **対象**: `src/core/state.rs`, `src/core/mod.rs`
+  - **作業内容**:
+    - `state.rs` の収支計上（`gold ±=` / `total_* +=` / `ledger.push`）を `record_transaction(kind, amount)` へ集約。
+    - `next_entity_id` 採番を `alloc_entity_id(&mut self) -> u64` へ共通化。
+    - `src/core/mod.rs` 内のレガシーセーブ互換テスト（`to_value` → 削除 → `from_str`）をヘルパー関数化。
+  - **完了条件**: 既存テスト全パス維持、Clippy ゼロ警告。
+
+- [ ] **OPT-3: 肥大ファイルの分割（`src/core/mod.rs` テスト分割・`quest_loot.rs` 分離など）**
+  - **対象**: `src/core/mod.rs`, `src/core/quest.rs`（必要に応じ `src/core/state.rs`）
+  - **作業内容**:
+    - `src/core/mod.rs` のユニットテスト（約940行）をドメイン別に分割。
+    - `src/core/quest.rs` の戦利品テーブル等を別モジュールへ分離（Phase D 着手前後の実施を推奨）。
+  - **完了条件**: 既存テスト全パス維持、Clippy ゼロ警告。
+
+- [ ] **OPT-4: GitHub Actions CI（`.github/workflows/ci.yml`）の追加**
+  - **対象**: `.github/workflows/ci.yml`
+  - **作業内容**: `push` / `pull_request` 時に `cargo test` と `cargo clippy --all-targets -- -D warnings` を実行するワークフローを作成。
+  - **完了条件**: CI 定義が妥当でローカルの検証手順と一致していること。
+
+> ※ 優先順位5番目（UIの Action パターン統一 & `suggested_salary()` 統一）は単独セッションでは実施せず、**B-5（`quests.rs`）・C-2（`adventurers.rs`）・C-4（`staff.rs`）** の実装時に同時対応します。
+
+---
+
 ## Phase B：コアループ正常化・市場・クエスト循環・実戦成長（P0〜P1）
 
 ゲームの中核ループ（派遣 → 戦利品獲得＆冒険者成長 → 市場売却 → 新規依頼更新）にある固定値とループ上の穴（完了クエストの残留・在庫重複・実戦成長欠如）を解消します。
