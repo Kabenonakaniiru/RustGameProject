@@ -1233,7 +1233,11 @@ mod tests {
         assert_eq!(state.total_expenses, 70);
         assert_eq!(state.ledger.len(), 4);
         assert_eq!(
-            state.ledger.iter().map(|entry| entry.kind).collect::<Vec<_>>(),
+            state
+                .ledger
+                .iter()
+                .map(|entry| entry.kind)
+                .collect::<Vec<_>>(),
             vec![
                 LedgerKind::Commission,
                 LedgerKind::SalesRevenue,
