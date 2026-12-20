@@ -57,6 +57,7 @@ RUN mkdir -p \
         /home/vscode/.local/share/keyrings \
         /home/vscode/.config/git \
         /home/vscode/.config/gh \
+        /home/vscode/.gemini/config/skills \
         /home/vscode/.gemini/antigravity-cli \
         /home/vscode/.shell-history \
         /home/vscode/.shell-config \

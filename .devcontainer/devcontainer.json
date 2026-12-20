@@ -9,6 +9,7 @@
     "source=rust-game-target-cache,target=${containerWorkspaceFolder}/target,type=volume",
     // agy の設定ディレクトリを Docker 領域に保持（vscode ユーザーの場合）
     "source=agy-config-vol,target=/home/vscode/.gemini/antigravity-cli,type=volume",
+    "source=agy-user-config-vol,target=/home/vscode/.gemini/config,type=volume",
     "source=github-gh-config-vol,target=/home/vscode/.config/gh,type=volume",
     "source=copilot-cli-config-vol,target=/home/vscode/.copilot,type=volume",
     "source=copilot-keyring-vol,target=/home/vscode/.local/share/keyrings,type=volume",

@@ -6,6 +6,7 @@ set -euo pipefail
 #    （Docker ボリュームマウント時に未作成の親ディレクトリが root 所有になる問題の対策）
 sudo mkdir -p \
     "$HOME/.gemini/antigravity-cli" \
+    "$HOME/.gemini/config/skills" \
     "$HOME/.local/bin" \
     "$HOME/.local/share/keyrings" \
     "$HOME/.config/git" \
@@ -47,4 +48,9 @@ curl -fsSL https://antigravity.google/cli/install.sh | bash
 
 if [ ! -x "$HOME/.local/bin/copilot" ]; then
     curl -fsSL https://gh.io/copilot-install | PREFIX="$HOME/.local" bash
+fi
+
+# 4. ワークスペースの共有スキルを Antigravity のグローバルスキル領域へ同期
+if [ -f "${containerWorkspaceFolder:-$PWD}/.agents/scripts/sync-antigravity-skills.sh" ]; then
+    bash "${containerWorkspaceFolder:-$PWD}/.agents/scripts/sync-antigravity-skills.sh"
 fi
