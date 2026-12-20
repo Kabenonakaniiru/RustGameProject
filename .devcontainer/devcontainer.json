@@ -8,7 +8,13 @@
     "source=/mnt/wslg,target=/mnt/wslg,type=bind",
     "source=rust-game-target-cache,target=${containerWorkspaceFolder}/target,type=volume",
     // agy の設定ディレクトリを Docker 領域に保持（vscode ユーザーの場合）
-    "source=agy-config-vol,target=/home/vscode/.gemini/antigravity-cli,type=volume"
+    "source=agy-config-vol,target=/home/vscode/.gemini/antigravity-cli,type=volume",
+    "source=github-gh-config-vol,target=/home/vscode/.config/gh,type=volume",
+    "source=copilot-cli-config-vol,target=/home/vscode/.copilot,type=volume",
+    "source=copilot-keyring-vol,target=/home/vscode/.local/share/keyrings,type=volume",
+    "source=shell-history-vol,target=/home/vscode/.shell-history,type=volume",
+    "source=shell-config-vol,target=/home/vscode/.shell-config,type=volume",
+    "source=git-config-vol,target=/home/vscode/.config/git,type=volume"
   ],
   "containerEnv": {
     "DISPLAY": ":0",
@@ -31,6 +37,6 @@
     }
   },
   "remoteUser": "vscode",
-  "postCreateCommand": "mkdir -p ~/.gemini/antigravity-cli && sudo chown -R $(whoami) ~/.gemini && curl -fsSL https://antigravity.google/cli/install.sh | bash",
-  "postStartCommand": "bash .devcontainer/init-ime.sh"
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "postStartCommand": "bash .devcontainer/init-ime.sh && (gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1 || gnome-keyring-daemon --daemonize --components=secrets >/dev/null 2>&1 || true)"
 }

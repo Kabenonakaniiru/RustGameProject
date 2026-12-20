@@ -27,8 +27,10 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
         fcitx5 \
         fcitx5-mozc \
         dbus-x11 \
+        gnome-keyring \
         im-config \
         locales \
+        gh \
     && sed -i -e 's/# ja_JP.UTF-8 UTF-8/ja_JP.UTF-8 UTF-8/' /etc/locale.gen \
     && locale-gen \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
@@ -48,5 +50,21 @@ RUN rustup target add x86_64-pc-windows-msvc
 # Cargo ツール群（Windowsクロスビルド用、ライセンス調査用）
 RUN cargo install cargo-xwin cargo-license \
     && chmod -R g+w /usr/local/cargo/registry
+
+# ボリュームマウント時に親ディレクトリが root 所有で作られるのを防ぐため事前に vscode 所有で作成
+RUN mkdir -p \
+        /home/vscode/.local/bin \
+        /home/vscode/.local/share/keyrings \
+        /home/vscode/.config/git \
+        /home/vscode/.config/gh \
+        /home/vscode/.gemini/antigravity-cli \
+        /home/vscode/.shell-history \
+        /home/vscode/.shell-config \
+    && chown -R vscode:vscode \
+        /home/vscode/.local \
+        /home/vscode/.config \
+        /home/vscode/.gemini \
+        /home/vscode/.shell-history \
+        /home/vscode/.shell-config
 
 WORKDIR /workspace
