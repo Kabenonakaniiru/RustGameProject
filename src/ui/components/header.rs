@@ -32,7 +32,10 @@ pub fn render(
                 ui.horizontal(|ui| {
                     ui.heading(format!("🏰 {}", state.guild_name));
                     ui.add_space(6.0);
-                    ui.small(format!("（マスター: {} / 拠点: {}）", state.master_name, state.location));
+                    ui.small(format!(
+                        "（マスター: {} / 拠点: {}）",
+                        state.master_name, state.location
+                    ));
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         render_action_buttons(ui, &mut action, status_msg, zoom_factor);
@@ -43,7 +46,10 @@ pub fn render(
                     ui.horizontal_wrapped(|ui| {
                         ui.heading(format!("🏰 {}", state.guild_name));
                         ui.add_space(6.0);
-                        ui.small(format!("（マスター: {} / 拠点: {}）", state.master_name, state.location));
+                        ui.small(format!(
+                            "（マスター: {} / 拠点: {}）",
+                            state.master_name, state.location
+                        ));
                     });
                     ui.add_space(4.0);
                     ui.horizontal_wrapped(|ui| {
@@ -74,7 +80,10 @@ pub fn render(
                 ui.colored_label(gold_color, format!("💰 ギルド資金: {} G", state.gold));
                 ui.separator();
 
-                ui.label(format!("🎖️ ギルドランク: {}", state.guild_rank.display_name()));
+                ui.label(format!(
+                    "🎖️ ギルドランク: {}",
+                    state.guild_rank.display_name()
+                ));
                 ui.separator();
 
                 ui.label(format!("⭐ 名声値: {} pt", state.reputation));
@@ -92,7 +101,10 @@ pub fn render(
                 } else {
                     egui::Color32::from_rgb(200, 200, 200)
                 };
-                ui.colored_label(audit_color, format!("⚖️ 次回監査まで: 残り {days_to_audit} 日"));
+                ui.colored_label(
+                    audit_color,
+                    format!("⚖️ 次回監査まで: 残り {days_to_audit} 日"),
+                );
 
                 if state.game_over {
                     ui.separator();
@@ -128,11 +140,19 @@ fn render_action_buttons(
         *action = HeaderAction::Load;
     }
 
-    if ui.button("⚙️ 設定").on_hover_text("環境設定メニューを開く (Esc)").clicked() {
+    if ui
+        .button("⚙️ 設定")
+        .on_hover_text("環境設定メニューを開く (Esc)")
+        .clicked()
+    {
         *action = HeaderAction::OpenSettings;
     }
 
-    if ui.button("🏠 タイトル").on_hover_text("タイトル画面に戻ります（未保存の進行状況にご注意ください）").clicked() {
+    if ui
+        .button("🏠 タイトル")
+        .on_hover_text("タイトル画面に戻ります（未保存の進行状況にご注意ください）")
+        .clicked()
+    {
         *action = HeaderAction::ReturnToTitle;
     }
 
@@ -140,16 +160,28 @@ fn render_action_buttons(
 
     // ズーム調整コントロール
     ui.label(format!("🔍 {:.0}%", zoom_factor * 100.0));
-    if ui.small_button("➖").on_hover_text("表示を縮小 (Ctrl + -)").clicked() {
+    if ui
+        .small_button("➖")
+        .on_hover_text("表示を縮小 (Ctrl + -)")
+        .clicked()
+    {
         *action = HeaderAction::ZoomOut;
     }
-    if ui.small_button("➕").on_hover_text("表示を拡大 (Ctrl + +)").clicked() {
+    if ui
+        .small_button("➕")
+        .on_hover_text("表示を拡大 (Ctrl + +)")
+        .clicked()
+    {
         *action = HeaderAction::ZoomIn;
     }
     if (zoom_factor - 1.0).abs() > 0.01
-        && ui.small_button("↺").on_hover_text("100%にリセット (Ctrl + 0)").clicked() {
-            *action = HeaderAction::ResetZoom;
-        }
+        && ui
+            .small_button("↺")
+            .on_hover_text("100%にリセット (Ctrl + 0)")
+            .clicked()
+    {
+        *action = HeaderAction::ResetZoom;
+    }
 
     if let Some(msg) = status_msg {
         ui.separator();

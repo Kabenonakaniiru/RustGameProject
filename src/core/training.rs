@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use super::adventurer::{Adventurer, SkillType};
+use serde::{Deserialize, Serialize};
 
 /// 推奨教官日給の計算（経験豊富な高齢冒険者ほど指導力が高く日給も高額）
 pub const fn suggested_instructor_salary(age: u32) -> i64 {
@@ -126,7 +126,8 @@ impl TrainingDojo {
                 // 各教官からの指導ボーナス
                 for inst in &self.instructors {
                     let mentor_multiplier = (inst.mentorship_level as f32).mul_add(0.15, 1.0);
-                    let gained_exp = ((base_exp + inst.skill_bonus_level * 10) as f32 * mentor_multiplier) as u32;
+                    let gained_exp = ((base_exp + inst.skill_bonus_level * 10) as f32
+                        * mentor_multiplier) as u32;
 
                     let leveled_up = adv.gain_skill_exp(inst.specialty_skill, gained_exp);
                     if leveled_up {

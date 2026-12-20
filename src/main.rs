@@ -17,7 +17,8 @@ fn main() -> eframe::Result<()> {
     }
 
     // 保存済みユーザー設定を読み込み、環境変数の指定があれば優先適用
-    let settings = ui::config::UserSettings::load_from_file_or_default(ui::config::SETTINGS_FILE_PATH);
+    let settings =
+        ui::config::UserSettings::load_from_file_or_default(ui::config::SETTINGS_FILE_PATH);
     let config = WindowConfig::from_settings_and_env(&settings);
     let options = config.to_native_options();
 

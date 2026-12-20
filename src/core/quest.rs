@@ -1,9 +1,9 @@
-use rand::Rng;
-use serde::{Deserialize, Serialize};
 use super::adventurer::{Adventurer, SkillType};
 use super::guild_rank::GuildRank;
 use super::inventory::InventoryItem;
 use super::party::Party;
+use rand::Rng;
+use serde::{Deserialize, Serialize};
 
 /// クライアント（発注者）勢力
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -79,8 +79,8 @@ pub struct QuestResolution {
     pub loot_items: Vec<InventoryItem>,
     pub fame_gain: u32,
     pub trust_change: i32,
-    pub injured_member_ids: Vec<(u64, u32)>,  // (冒険者ID, 療養所要日数)
-    pub fallen_member_ids: Vec<u64>,           // 戦死した冒険者ID
+    pub injured_member_ids: Vec<(u64, u32)>, // (冒険者ID, 療養所要日数)
+    pub fallen_member_ids: Vec<u64>,         // 戦死した冒険者ID
     pub log_summary: String,
 }
 
@@ -244,8 +244,14 @@ impl Quest {
         let target_score = self.difficulty.base_target_score();
 
         // 防御・治癒支援の充実度（戦死・負傷防止能力）
-        let healing_power: u32 = members.iter().map(|m| m.skill_level(SkillType::HealingMagic)).sum();
-        let shield_power: u32 = members.iter().map(|m| m.skill_level(SkillType::Shieldwork)).sum();
+        let healing_power: u32 = members
+            .iter()
+            .map(|m| m.skill_level(SkillType::HealingMagic))
+            .sum();
+        let shield_power: u32 = members
+            .iter()
+            .map(|m| m.skill_level(SkillType::Shieldwork))
+            .sum();
 
         if final_party_roll >= target_score * 3 / 2 {
             // 大成功（Targetの1.5倍以上）
@@ -543,9 +549,7 @@ const fn skill_loot_pool(skill: SkillType) -> &'static [LootTemplate] {
         | SkillType::Cooperation
         | SkillType::Mentorship => MONSTER_PART_LOOT,
         SkillType::Archery | SkillType::MartialArts => HIDE_AND_PLUME_LOOT,
-        SkillType::AttackMagic | SkillType::HealingMagic | SkillType::SupportMagic => {
-            ARCANE_LOOT
-        }
+        SkillType::AttackMagic | SkillType::HealingMagic | SkillType::SupportMagic => ARCANE_LOOT,
         SkillType::Scouting | SkillType::DisarmTrap => RELIC_LOOT,
         SkillType::Herbalism => HERB_LOOT,
         SkillType::Mining => ORE_LOOT,
@@ -561,102 +565,750 @@ const fn faction_loot_pool(faction: ClientFaction) -> &'static [LootTemplate] {
 }
 
 static MONSTER_PART_LOOT: &[LootTemplate] = &[
-    LootTemplate::new("ゴブリンの爪", "魔物部位", 20, 48, 2, 5, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("魔猪の牙", "魔物部位", 25, 58, 2, 4, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("コボルトの鉄片", "魔物部位", 22, 52, 2, 5, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("オークの戦斧片", "魔物部位", 75, 175, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("ワイバーンの翼膜", "魔物部位", 110, 250, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("石像鬼の魔石", "魔物部位", 95, 220, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("飛竜の剛鱗", "魔物部位", 280, 640, 1, 3, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("魔将の黒角", "魔物部位", 360, 820, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("古龍の逆鱗片", "魔物部位", 520, 1180, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
+    LootTemplate::new(
+        "ゴブリンの爪",
+        "魔物部位",
+        20,
+        48,
+        2,
+        5,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "魔猪の牙",
+        "魔物部位",
+        25,
+        58,
+        2,
+        4,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "コボルトの鉄片",
+        "魔物部位",
+        22,
+        52,
+        2,
+        5,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "オークの戦斧片",
+        "魔物部位",
+        75,
+        175,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "ワイバーンの翼膜",
+        "魔物部位",
+        110,
+        250,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "石像鬼の魔石",
+        "魔物部位",
+        95,
+        220,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "飛竜の剛鱗",
+        "魔物部位",
+        280,
+        640,
+        1,
+        3,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "魔将の黒角",
+        "魔物部位",
+        360,
+        820,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "古龍の逆鱗片",
+        "魔物部位",
+        520,
+        1180,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
 ];
 
 static HIDE_AND_PLUME_LOOT: &[LootTemplate] = &[
-    LootTemplate::new("オオカミの毛皮", "毛皮・皮革", 28, 65, 2, 4, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("野兎の柔毛皮", "毛皮・皮革", 18, 42, 3, 6, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("大猪の硬革", "毛皮・皮革", 32, 74, 2, 4, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("雪豹の斑毛皮", "毛皮・皮革", 90, 210, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("大鷲の風切羽", "毛皮・皮革", 80, 185, 2, 4, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("岩熊の剛毛皮", "毛皮・皮革", 105, 240, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("銀狼王の白毛皮", "毛皮・皮革", 300, 690, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("グリフォンの黄金羽", "毛皮・皮革", 380, 860, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("魔獣王の厚革", "毛皮・皮革", 460, 1050, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
+    LootTemplate::new(
+        "オオカミの毛皮",
+        "毛皮・皮革",
+        28,
+        65,
+        2,
+        4,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "野兎の柔毛皮",
+        "毛皮・皮革",
+        18,
+        42,
+        3,
+        6,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "大猪の硬革",
+        "毛皮・皮革",
+        32,
+        74,
+        2,
+        4,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "雪豹の斑毛皮",
+        "毛皮・皮革",
+        90,
+        210,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "大鷲の風切羽",
+        "毛皮・皮革",
+        80,
+        185,
+        2,
+        4,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "岩熊の剛毛皮",
+        "毛皮・皮革",
+        105,
+        240,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "銀狼王の白毛皮",
+        "毛皮・皮革",
+        300,
+        690,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "グリフォンの黄金羽",
+        "毛皮・皮革",
+        380,
+        860,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "魔獣王の厚革",
+        "毛皮・皮革",
+        460,
+        1050,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
 ];
 
 static ARCANE_LOOT: &[LootTemplate] = &[
-    LootTemplate::new("微光の魔石片", "魔導素材", 30, 70, 2, 4, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("呪符の残滓", "魔導素材", 24, 55, 2, 5, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("小精霊の魔粉", "魔導素材", 35, 80, 1, 3, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("低級魔導石", "魔導素材", 95, 220, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("精霊の魔結晶", "魔導素材", 120, 275, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("封魔の銀砂", "魔導素材", 85, 195, 2, 4, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("上級魔導核", "魔導素材", 340, 780, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("賢者の結晶片", "魔導素材", 450, 1020, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("深淵の魔導宝珠", "魔導素材", 560, 1280, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
+    LootTemplate::new(
+        "微光の魔石片",
+        "魔導素材",
+        30,
+        70,
+        2,
+        4,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "呪符の残滓",
+        "魔導素材",
+        24,
+        55,
+        2,
+        5,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "小精霊の魔粉",
+        "魔導素材",
+        35,
+        80,
+        1,
+        3,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "低級魔導石",
+        "魔導素材",
+        95,
+        220,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "精霊の魔結晶",
+        "魔導素材",
+        120,
+        275,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "封魔の銀砂",
+        "魔導素材",
+        85,
+        195,
+        2,
+        4,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "上級魔導核",
+        "魔導素材",
+        340,
+        780,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "賢者の結晶片",
+        "魔導素材",
+        450,
+        1020,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "深淵の魔導宝珠",
+        "魔導素材",
+        560,
+        1280,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
 ];
 
 static RELIC_LOOT: &[LootTemplate] = &[
-    LootTemplate::new("古い銅貨の袋", "古代遺物", 26, 60, 2, 4, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("錆びた装飾鍵", "古代遺物", 22, 50, 2, 4, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("旅人の地図片", "古代遺物", 30, 68, 1, 3, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("古代の銀貨", "古代遺物", 90, 205, 2, 4, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("細工された宝箱金具", "古代遺物", 110, 255, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("遺跡の石版片", "古代遺物", 130, 295, 1, 2, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("王朝の金貨箱", "古代遺物", 350, 800, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("古代魔導装置の部品", "古代遺物", 420, 960, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("秘宝の封印石", "古代遺物", 540, 1220, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
+    LootTemplate::new(
+        "古い銅貨の袋",
+        "古代遺物",
+        26,
+        60,
+        2,
+        4,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "錆びた装飾鍵",
+        "古代遺物",
+        22,
+        50,
+        2,
+        4,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "旅人の地図片",
+        "古代遺物",
+        30,
+        68,
+        1,
+        3,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "古代の銀貨",
+        "古代遺物",
+        90,
+        205,
+        2,
+        4,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "細工された宝箱金具",
+        "古代遺物",
+        110,
+        255,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "遺跡の石版片",
+        "古代遺物",
+        130,
+        295,
+        1,
+        2,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "王朝の金貨箱",
+        "古代遺物",
+        350,
+        800,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "古代魔導装置の部品",
+        "古代遺物",
+        420,
+        960,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "秘宝の封印石",
+        "古代遺物",
+        540,
+        1220,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
 ];
 
 static HERB_LOOT: &[LootTemplate] = &[
-    LootTemplate::new("薬草（並）", "薬草・植物", 14, 34, 3, 7, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("止血草の束", "薬草・植物", 18, 42, 2, 5, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("森の香り茸", "薬草・植物", 20, 48, 2, 5, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("薬草（上質）", "薬草・植物", 55, 130, 2, 5, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("精霊露の青葉", "薬草・植物", 85, 195, 2, 4, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("解毒の白根", "薬草・植物", 75, 175, 2, 4, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("霊薬の黄金花", "薬草・植物", 260, 600, 1, 3, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("月光草の雫", "薬草・植物", 340, 770, 1, 3, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("世界樹の若葉", "薬草・植物", 480, 1100, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
+    LootTemplate::new(
+        "薬草（並）",
+        "薬草・植物",
+        14,
+        34,
+        3,
+        7,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "止血草の束",
+        "薬草・植物",
+        18,
+        42,
+        2,
+        5,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "森の香り茸",
+        "薬草・植物",
+        20,
+        48,
+        2,
+        5,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "薬草（上質）",
+        "薬草・植物",
+        55,
+        130,
+        2,
+        5,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "精霊露の青葉",
+        "薬草・植物",
+        85,
+        195,
+        2,
+        4,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "解毒の白根",
+        "薬草・植物",
+        75,
+        175,
+        2,
+        4,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "霊薬の黄金花",
+        "薬草・植物",
+        260,
+        600,
+        1,
+        3,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "月光草の雫",
+        "薬草・植物",
+        340,
+        770,
+        1,
+        3,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "世界樹の若葉",
+        "薬草・植物",
+        480,
+        1100,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
 ];
 
 static ORE_LOOT: &[LootTemplate] = &[
-    LootTemplate::new("粗銅鉱石", "鉱石・金属", 22, 52, 2, 5, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("鉄鉱石の塊", "鉱石・金属", 28, 64, 2, 4, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("黒鉄の砂鉱", "鉱石・金属", 25, 58, 2, 5, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("銀鉱石の原石", "鉱石・金属", 95, 220, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("蒼鉄鉱の塊", "鉱石・金属", 115, 265, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("輝石の欠片", "鉱石・金属", 130, 300, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("ミスリル原石", "鉱石・金属", 330, 760, 1, 3, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("高純度魔導結晶", "魔導素材", 420, 950, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("オリハルコン鉱片", "鉱石・金属", 550, 1250, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
+    LootTemplate::new(
+        "粗銅鉱石",
+        "鉱石・金属",
+        22,
+        52,
+        2,
+        5,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "鉄鉱石の塊",
+        "鉱石・金属",
+        28,
+        64,
+        2,
+        4,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "黒鉄の砂鉱",
+        "鉱石・金属",
+        25,
+        58,
+        2,
+        5,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "銀鉱石の原石",
+        "鉱石・金属",
+        95,
+        220,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "蒼鉄鉱の塊",
+        "鉱石・金属",
+        115,
+        265,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "輝石の欠片",
+        "鉱石・金属",
+        130,
+        300,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "ミスリル原石",
+        "鉱石・金属",
+        330,
+        760,
+        1,
+        3,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "高純度魔導結晶",
+        "魔導素材",
+        420,
+        950,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "オリハルコン鉱片",
+        "鉱石・金属",
+        550,
+        1250,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
 ];
 
 static KINGDOM_BONUS_LOOT: &[LootTemplate] = &[
-    LootTemplate::new("盗賊団の押収品", "交易品", 35, 85, 1, 3, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("騎士団の報奨銀貨", "貴重品", 45, 110, 1, 2, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("魔導兵器の残骸", "魔導素材", 130, 310, 1, 2, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("王宮感謝状の副賞", "貴重品", 150, 350, 1, 2, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("王国勲章用の輝石", "貴重品", 420, 980, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("王家の封印宝具", "古代遺物", 600, 1380, 1, 1, QuestDifficulty::B, QuestDifficulty::S),
+    LootTemplate::new(
+        "盗賊団の押収品",
+        "交易品",
+        35,
+        85,
+        1,
+        3,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "騎士団の報奨銀貨",
+        "貴重品",
+        45,
+        110,
+        1,
+        2,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "魔導兵器の残骸",
+        "魔導素材",
+        130,
+        310,
+        1,
+        2,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "王宮感謝状の副賞",
+        "貴重品",
+        150,
+        350,
+        1,
+        2,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "王国勲章用の輝石",
+        "貴重品",
+        420,
+        980,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "王家の封印宝具",
+        "古代遺物",
+        600,
+        1380,
+        1,
+        1,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
 ];
 
 static COMMERCE_BONUS_LOOT: &[LootTemplate] = &[
-    LootTemplate::new("商会の見本香辛料", "交易品", 30, 75, 2, 4, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("良質な麻織物", "交易品", 28, 70, 2, 4, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("希少染料の壺", "交易品", 120, 290, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("北方産の琥珀玉", "貴重品", 145, 340, 1, 2, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("黄金航路の高級絹", "交易品", 390, 920, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("王侯御用達の宝石匣", "貴重品", 580, 1350, 1, 1, QuestDifficulty::B, QuestDifficulty::S),
+    LootTemplate::new(
+        "商会の見本香辛料",
+        "交易品",
+        30,
+        75,
+        2,
+        4,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "良質な麻織物",
+        "交易品",
+        28,
+        70,
+        2,
+        4,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "希少染料の壺",
+        "交易品",
+        120,
+        290,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "北方産の琥珀玉",
+        "貴重品",
+        145,
+        340,
+        1,
+        2,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "黄金航路の高級絹",
+        "交易品",
+        390,
+        920,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "王侯御用達の宝石匣",
+        "貴重品",
+        580,
+        1350,
+        1,
+        1,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
 ];
 
 static CIVILIAN_BONUS_LOOT: &[LootTemplate] = &[
-    LootTemplate::new("村特産の蜂蜜壺", "交易品", 22, 55, 2, 4, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("里山の手作り保存食", "交易品", 20, 50, 2, 4, QuestDifficulty::F, QuestDifficulty::E),
-    LootTemplate::new("霊泉の湧水瓶", "薬草・植物", 100, 240, 1, 3, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("伝承の古道具", "古代遺物", 120, 280, 1, 2, QuestDifficulty::D, QuestDifficulty::C),
-    LootTemplate::new("古祠の奉納宝玉", "貴重品", 360, 840, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
-    LootTemplate::new("名工の秘蔵鍛造材", "鉱石・金属", 480, 1120, 1, 2, QuestDifficulty::B, QuestDifficulty::S),
+    LootTemplate::new(
+        "村特産の蜂蜜壺",
+        "交易品",
+        22,
+        55,
+        2,
+        4,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "里山の手作り保存食",
+        "交易品",
+        20,
+        50,
+        2,
+        4,
+        QuestDifficulty::F,
+        QuestDifficulty::E,
+    ),
+    LootTemplate::new(
+        "霊泉の湧水瓶",
+        "薬草・植物",
+        100,
+        240,
+        1,
+        3,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "伝承の古道具",
+        "古代遺物",
+        120,
+        280,
+        1,
+        2,
+        QuestDifficulty::D,
+        QuestDifficulty::C,
+    ),
+    LootTemplate::new(
+        "古祠の奉納宝玉",
+        "貴重品",
+        360,
+        840,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
+    LootTemplate::new(
+        "名工の秘蔵鍛造材",
+        "鉱石・金属",
+        480,
+        1120,
+        1,
+        2,
+        QuestDifficulty::B,
+        QuestDifficulty::S,
+    ),
 ];
 
 // ──────────────────────────────────────────────────────────────
@@ -672,16 +1324,38 @@ pub fn generate_quest<R: Rng>(id: u64, guild_rank: GuildRank, rng: &mut R) -> Qu
     };
     let difficulty = pick_difficulty(guild_rank, rng);
     let (title, location, skill, reward, days) = quest_content(faction, difficulty, rng);
-    Quest::new(id, title, faction, location, difficulty, skill, reward, days)
+    Quest::new(
+        id, title, faction, location, difficulty, skill, reward, days,
+    )
 }
 
 fn pick_difficulty<R: Rng>(rank: GuildRank, rng: &mut R) -> QuestDifficulty {
     let weights: &[(QuestDifficulty, u32)] = match rank {
-        GuildRank::F => &[(QuestDifficulty::F, 40), (QuestDifficulty::E, 50), (QuestDifficulty::D, 10)],
-        GuildRank::E => &[(QuestDifficulty::E, 40), (QuestDifficulty::D, 45), (QuestDifficulty::C, 15)],
-        GuildRank::D => &[(QuestDifficulty::D, 35), (QuestDifficulty::C, 45), (QuestDifficulty::B, 20)],
-        GuildRank::C => &[(QuestDifficulty::C, 30), (QuestDifficulty::B, 45), (QuestDifficulty::A, 25)],
-        GuildRank::B => &[(QuestDifficulty::B, 30), (QuestDifficulty::A, 45), (QuestDifficulty::S, 25)],
+        GuildRank::F => &[
+            (QuestDifficulty::F, 40),
+            (QuestDifficulty::E, 50),
+            (QuestDifficulty::D, 10),
+        ],
+        GuildRank::E => &[
+            (QuestDifficulty::E, 40),
+            (QuestDifficulty::D, 45),
+            (QuestDifficulty::C, 15),
+        ],
+        GuildRank::D => &[
+            (QuestDifficulty::D, 35),
+            (QuestDifficulty::C, 45),
+            (QuestDifficulty::B, 20),
+        ],
+        GuildRank::C => &[
+            (QuestDifficulty::C, 30),
+            (QuestDifficulty::B, 45),
+            (QuestDifficulty::A, 25),
+        ],
+        GuildRank::B => &[
+            (QuestDifficulty::B, 30),
+            (QuestDifficulty::A, 45),
+            (QuestDifficulty::S, 25),
+        ],
         GuildRank::A | GuildRank::S => &[(QuestDifficulty::A, 30), (QuestDifficulty::S, 70)],
     };
     let total: u32 = weights.iter().map(|(_, w)| w).sum();
@@ -701,18 +1375,18 @@ fn quest_content<R: Rng>(
     rng: &mut R,
 ) -> (String, String, SkillType, i64, u32) {
     let (title, location, skill) = match faction {
-        ClientFaction::Kingdom  => KINGDOM_QUESTS[rng.gen_range(0..KINGDOM_QUESTS.len())],
+        ClientFaction::Kingdom => KINGDOM_QUESTS[rng.gen_range(0..KINGDOM_QUESTS.len())],
         ClientFaction::Commerce => COMMERCE_QUESTS[rng.gen_range(0..COMMERCE_QUESTS.len())],
         ClientFaction::Civilian => CIVILIAN_QUESTS[rng.gen_range(0..CIVILIAN_QUESTS.len())],
     };
     let (base_reward, base_days) = match difficulty {
-        QuestDifficulty::F => (200i64,  1u32),
-        QuestDifficulty::E => (500,     1),
-        QuestDifficulty::D => (1200,    2),
-        QuestDifficulty::C => (2800,    3),
-        QuestDifficulty::B => (6000,    5),
-        QuestDifficulty::A => (12000,   7),
-        QuestDifficulty::S => (25000,   10),
+        QuestDifficulty::F => (200i64, 1u32),
+        QuestDifficulty::E => (500, 1),
+        QuestDifficulty::D => (1200, 2),
+        QuestDifficulty::C => (2800, 3),
+        QuestDifficulty::B => (6000, 5),
+        QuestDifficulty::A => (12000, 7),
+        QuestDifficulty::S => (25000, 10),
     };
     let pct = rng.gen_range(80..=120) as i64;
     let mut reward = base_reward * pct / 100;
@@ -720,48 +1394,102 @@ fn quest_content<R: Rng>(
     reward = match faction {
         ClientFaction::Commerce => (reward as f64 * 1.3) as i64,
         ClientFaction::Civilian => (reward as f64 * 0.7) as i64,
-        ClientFaction::Kingdom  => reward,
+        ClientFaction::Kingdom => reward,
     };
-    (title.to_string(), location.to_string(), skill, reward, base_days)
+    (
+        title.to_string(),
+        location.to_string(),
+        skill,
+        reward,
+        base_days,
+    )
 }
 
 static KINGDOM_QUESTS: &[(&str, &str, SkillType)] = &[
-    ("ゴブリン集落の殲滅討伐",    "南の深森",       SkillType::Swordsmanship),
-    ("オーク野営地への強襲作戦",  "北部山岳地帯",   SkillType::Tactics),
-    ("ワイバーン巣への警戒任務",  "王都北街道",     SkillType::Archery),
-    ("魔物の王城周辺調査",        "旧王城廃墟",     SkillType::Scouting),
-    ("街道の盗賊団一掃",          "南部街道",       SkillType::Swordsmanship),
-    ("魔導兵器の回収・無力化",    "古代遺跡地下",   SkillType::DisarmTrap),
-    ("騎士団との合同討伐演習",    "演習場・北郊外", SkillType::Tactics),
-    ("国境砦の守備支援",          "東部国境砦",     SkillType::Shieldwork),
-    ("魔将軍の部下の討伐",        "霧の沼地",       SkillType::AttackMagic),
-    ("封印が解けた魔物の再封印",  "封印の祠",       SkillType::SupportMagic),
+    (
+        "ゴブリン集落の殲滅討伐",
+        "南の深森",
+        SkillType::Swordsmanship,
+    ),
+    (
+        "オーク野営地への強襲作戦",
+        "北部山岳地帯",
+        SkillType::Tactics,
+    ),
+    ("ワイバーン巣への警戒任務", "王都北街道", SkillType::Archery),
+    ("魔物の王城周辺調査", "旧王城廃墟", SkillType::Scouting),
+    ("街道の盗賊団一掃", "南部街道", SkillType::Swordsmanship),
+    (
+        "魔導兵器の回収・無力化",
+        "古代遺跡地下",
+        SkillType::DisarmTrap,
+    ),
+    (
+        "騎士団との合同討伐演習",
+        "演習場・北郊外",
+        SkillType::Tactics,
+    ),
+    ("国境砦の守備支援", "東部国境砦", SkillType::Shieldwork),
+    ("魔将軍の部下の討伐", "霧の沼地", SkillType::AttackMagic),
+    (
+        "封印が解けた魔物の再封印",
+        "封印の祠",
+        SkillType::SupportMagic,
+    ),
 ];
 
 static COMMERCE_QUESTS: &[(&str, &str, SkillType)] = &[
-    ("鉱山の魔物駆除と採掘再開",  "東部廃鉱山",     SkillType::Mining),
-    ("商隊護衛（王都〜港湾）",    "王都街道",       SkillType::Shieldwork),
-    ("希少鉱石の採掘・輸送",      "銀嶺鉱山",       SkillType::Mining),
-    ("工房向け魔獣素材の採取",    "魔の森",         SkillType::Scouting),
-    ("港湾の海賊討伐・荷物奪還",  "南部港湾都市",   SkillType::Swordsmanship),
-    ("秘薬の原料採取（緊急）",    "精霊の泉",       SkillType::Herbalism),
-    ("廃坑のガス噴出源の調査",    "旧炭坑",         SkillType::Scouting),
-    ("上質毛皮の大量採取依頼",    "北の狩場",       SkillType::Archery),
-    ("魔導石の大規模採掘調査",    "魔素の渓谷",     SkillType::Mining),
-    ("競合商会の妨害排除",        "交易路",         SkillType::Tactics),
+    ("鉱山の魔物駆除と採掘再開", "東部廃鉱山", SkillType::Mining),
+    ("商隊護衛（王都〜港湾）", "王都街道", SkillType::Shieldwork),
+    ("希少鉱石の採掘・輸送", "銀嶺鉱山", SkillType::Mining),
+    ("工房向け魔獣素材の採取", "魔の森", SkillType::Scouting),
+    (
+        "港湾の海賊討伐・荷物奪還",
+        "南部港湾都市",
+        SkillType::Swordsmanship,
+    ),
+    ("秘薬の原料採取（緊急）", "精霊の泉", SkillType::Herbalism),
+    ("廃坑のガス噴出源の調査", "旧炭坑", SkillType::Scouting),
+    ("上質毛皮の大量採取依頼", "北の狩場", SkillType::Archery),
+    ("魔導石の大規模採掘調査", "魔素の渓谷", SkillType::Mining),
+    ("競合商会の妨害排除", "交易路", SkillType::Tactics),
 ];
 
 static CIVILIAN_QUESTS: &[(&str, &str, SkillType)] = &[
-    ("村を脅かす魔猪の駆除",        "農村・南の丘",   SkillType::Swordsmanship),
-    ("薬草の緊急採取（村の疫病）",  "精霊の泉周辺",   SkillType::Herbalism),
-    ("子供たちの迷子捜索",          "東の迷宮洞窟",   SkillType::Scouting),
-    ("大型スライムの農地侵食対策",  "麦畑・東農村",   SkillType::MartialArts),
-    ("古い井戸の怪物退治",          "西の集落",       SkillType::DisarmTrap),
-    ("学者の遺跡調査の護衛",        "旧王都地下遺跡", SkillType::Scouting),
-    ("牧場の家畜を狙う魔獣退治",    "北牧場",         SkillType::Archery),
-    ("花祭りへの道の安全確保",      "祭礼街道",       SkillType::Swordsmanship),
-    ("廃屋に住み着いたゾンビ退治",  "廃村",           SkillType::HealingMagic),
-    ("市場の偽造品調査",            "王都市場",       SkillType::Scouting),
+    (
+        "村を脅かす魔猪の駆除",
+        "農村・南の丘",
+        SkillType::Swordsmanship,
+    ),
+    (
+        "薬草の緊急採取（村の疫病）",
+        "精霊の泉周辺",
+        SkillType::Herbalism,
+    ),
+    ("子供たちの迷子捜索", "東の迷宮洞窟", SkillType::Scouting),
+    (
+        "大型スライムの農地侵食対策",
+        "麦畑・東農村",
+        SkillType::MartialArts,
+    ),
+    ("古い井戸の怪物退治", "西の集落", SkillType::DisarmTrap),
+    (
+        "学者の遺跡調査の護衛",
+        "旧王都地下遺跡",
+        SkillType::Scouting,
+    ),
+    ("牧場の家畜を狙う魔獣退治", "北牧場", SkillType::Archery),
+    (
+        "花祭りへの道の安全確保",
+        "祭礼街道",
+        SkillType::Swordsmanship,
+    ),
+    (
+        "廃屋に住み着いたゾンビ退治",
+        "廃村",
+        SkillType::HealingMagic,
+    ),
+    ("市場の偽造品調査", "王都市場", SkillType::Scouting),
 ];
 
 #[cfg(test)]
@@ -806,24 +1534,32 @@ mod tests {
         );
         assert_eq!(great.len(), 2);
         assert!(great[0].name.starts_with("極上の"));
-        assert!(great.iter().all(|item| item.count >= 1 && item.unit_profit() > 0));
+        assert!(
+            great
+                .iter()
+                .all(|item| item.count >= 1 && item.unit_profit() > 0)
+        );
 
-        assert!(generate_quest_loot(
-            ClientFaction::Civilian,
-            QuestDifficulty::D,
-            SkillType::Herbalism,
-            QuestOutcomeType::Failure,
-            &mut rng1,
-        )
-        .is_empty());
-        assert!(generate_quest_loot(
-            ClientFaction::Civilian,
-            QuestDifficulty::D,
-            SkillType::Herbalism,
-            QuestOutcomeType::Catastrophe,
-            &mut rng1,
-        )
-        .is_empty());
+        assert!(
+            generate_quest_loot(
+                ClientFaction::Civilian,
+                QuestDifficulty::D,
+                SkillType::Herbalism,
+                QuestOutcomeType::Failure,
+                &mut rng1,
+            )
+            .is_empty()
+        );
+        assert!(
+            generate_quest_loot(
+                ClientFaction::Civilian,
+                QuestDifficulty::D,
+                SkillType::Herbalism,
+                QuestOutcomeType::Catastrophe,
+                &mut rng1,
+            )
+            .is_empty()
+        );
     }
 
     #[test]

@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use super::guild_rank::GuildRank;
+use serde::{Deserialize, Serialize};
 
 /// 月次監査の判定期間（日数）
 pub const AUDIT_PERIOD_DAYS: u32 = 30;
@@ -130,13 +130,21 @@ impl MonthlyAudit {
         } else {
             // 上納金不足または実績ゼロ → 未達
             self.consecutive_failures += 1;
-            let actual_paid = if can_pay_tribute { tribute_required } else { current_gold.max(0) };
+            let actual_paid = if can_pay_tribute {
+                tribute_required
+            } else {
+                current_gold.max(0)
+            };
             (
                 AuditResult::Fail,
                 actual_paid,
                 format!(
                     "【月次監査・未達】上納金 {}G 中 {}G のみ納付。クエスト実績 {}/{} 件。連続未達: {}回目！",
-                    tribute_required, actual_paid, quests_done, quests_required, self.consecutive_failures
+                    tribute_required,
+                    actual_paid,
+                    quests_done,
+                    quests_required,
+                    self.consecutive_failures
                 ),
             )
         };

@@ -1,5 +1,5 @@
-use crate::core::adventurer::AdventurerStatus;
 use crate::core::GameState;
+use crate::core::adventurer::AdventurerStatus;
 use eframe::egui;
 
 /// 借用安全のためのアクション列挙
@@ -23,7 +23,9 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
 fn render_inner(ui: &mut egui::Ui, state: &mut GameState) {
     ui.heading("⚔ 冒険者名簿（スキル制・酒場・宿舎）");
     ui.separator();
-    ui.label("ギルドに登録されている冒険者の一覧です。職業制ではなくスキル制で成長し、年齢を重ねます。");
+    ui.label(
+        "ギルドに登録されている冒険者の一覧です。職業制ではなくスキル制で成長し、年齢を重ねます。",
+    );
     ui.add_space(8.0);
 
     // ──────────────────────────────
@@ -119,7 +121,9 @@ fn render_inner(ui: &mut egui::Ui, state: &mut GameState) {
                         AdventurerStatus::Standby => {
                             if ui
                                 .add(egui::Button::new("🚪 引退").small())
-                                .on_hover_text("この冒険者を現役引退させます（教官採用が可能になります）")
+                                .on_hover_text(
+                                    "この冒険者を現役引退させます（教官採用が可能になります）",
+                                )
                                 .clicked()
                             {
                                 actions.push(AdventurerAction::Retire(adv_id));
@@ -175,7 +179,11 @@ fn render_inner(ui: &mut egui::Ui, state: &mut GameState) {
                 }
             }
             AdventurerAction::HireAsInstructor(id) => {
-                let age = state.adventurers.iter().find(|a| a.id == id).map_or(40, |a| a.age);
+                let age = state
+                    .adventurers
+                    .iter()
+                    .find(|a| a.id == id)
+                    .map_or(40, |a| a.age);
                 let salary = crate::core::training::suggested_instructor_salary(age);
                 if let Err(e) = state.hire_as_instructor(id, salary) {
                     state.add_log(format!("【エラー】教官採用失敗: {e}"));
@@ -232,7 +240,10 @@ fn render_inner(ui: &mut egui::Ui, state: &mut GameState) {
 
         let trainee_count = state.training_dojo.trainee_ids.len();
         ui.add_space(4.0);
-        ui.label(format!("訓練生: {trainee_count} 名 / {} 名", state.training_dojo.max_trainees));
+        ui.label(format!(
+            "訓練生: {trainee_count} 名 / {} 名",
+            state.training_dojo.max_trainees
+        ));
     }
 
     // ──────────────────────────────
@@ -255,30 +266,29 @@ fn render_inner(ui: &mut egui::Ui, state: &mut GameState) {
         ui.add_space(4.0);
 
         // 志願者情報をコピーしてからUIを描画（借用衝突を避ける）
-        let recruits_snapshot: Vec<RecruitSnapshot> =
-            state
-                .pending_recruits
-                .iter()
-                .enumerate()
-                .map(|(i, r)| {
-                    let skills_str = r
-                        .skills
-                        .iter()
-                        .map(|s| format!("{}:Lv{}", s.skill_type.name(), s.level))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    (
-                        i,
-                        r.id,
-                        r.name.clone(),
-                        r.rank.clone(),
-                        r.age,
-                        r.primary_role(),
-                        r.total_combat_power(),
-                        skills_str,
-                    )
-                })
-                .collect();
+        let recruits_snapshot: Vec<RecruitSnapshot> = state
+            .pending_recruits
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                let skills_str = r
+                    .skills
+                    .iter()
+                    .map(|s| format!("{}:Lv{}", s.skill_type.name(), s.level))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                (
+                    i,
+                    r.id,
+                    r.name.clone(),
+                    r.rank.clone(),
+                    r.age,
+                    r.primary_role(),
+                    r.total_combat_power(),
+                    skills_str,
+                )
+            })
+            .collect();
 
         let mut recruit_actions: Vec<AdventurerAction> = Vec::new();
 
@@ -314,10 +324,7 @@ fn render_inner(ui: &mut egui::Ui, state: &mut GameState) {
                         {
                             recruit_actions.push(AdventurerAction::AcceptRecruit(*i));
                         }
-                        if ui
-                            .add(egui::Button::new("❌ 見送り").small())
-                            .clicked()
-                        {
+                        if ui.add(egui::Button::new("❌ 見送り").small()).clicked() {
                             recruit_actions.push(AdventurerAction::DeclineRecruit(*i));
                         }
                     });

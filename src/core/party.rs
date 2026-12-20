@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use super::adventurer::{Adventurer, SkillType};
+use serde::{Deserialize, Serialize};
 
 pub const MAX_PARTY_MEMBERS: usize = 10;
 
@@ -47,7 +47,7 @@ impl Party {
     }
 
     /// 部隊の代表者（隊長・リーダー）の冒険者ID
-    /// 
+    ///
     /// 先頭に配属された冒険者が代表者となる。
     pub fn leader_id(&self) -> Option<u64> {
         self.member_ids.first().copied()
@@ -59,7 +59,7 @@ impl Party {
     }
 
     /// 実効連携値（Effective Synergy）の計算
-    /// 
+    ///
     /// - 人数が多い（5〜10人）場合、高い統率力（LeadershipやTacticsスキル）がないと
     ///   指揮統制が乱れてペナルティが発生する。
     /// - 適切な指揮官と高い部隊連携値があれば、大部隊による圧倒的戦力補正を得られる。
@@ -76,7 +76,11 @@ impl Party {
         }
 
         // パーティ内の最高統率力と戦術指揮スキル
-        let max_leadership = members.iter().map(|m| m.stats.leadership).max().unwrap_or(0);
+        let max_leadership = members
+            .iter()
+            .map(|m| m.stats.leadership)
+            .max()
+            .unwrap_or(0);
         let max_tactics = members
             .iter()
             .map(|m| m.skill_level(SkillType::Tactics))

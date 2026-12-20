@@ -88,11 +88,7 @@ impl WindowSizePreset {
     /// アスペクト比 (幅 / 高さ)
     pub fn aspect_ratio(&self) -> f32 {
         let [w, h] = self.size();
-        if h > 0.0 {
-            w / h
-        } else {
-            1.0
-        }
+        if h > 0.0 { w / h } else { 1.0 }
     }
 
     /// 与えられた画面解像度（幅、高さ）に最も近い固定プリセットを判定
@@ -183,8 +179,10 @@ impl UserSettings {
     pub fn apply_to_context(&self, ctx: &egui::Context) {
         ctx.set_zoom_factor(self.zoom_factor);
         let [w, h] = if self.window_preset == WindowSizePreset::Auto {
-            ctx.input(|i| i.viewport().monitor_size)
-                .map_or_else(|| self.window_preset.size(), |monitor| WindowSizePreset::closest_preset(monitor.x, monitor.y).size())
+            ctx.input(|i| i.viewport().monitor_size).map_or_else(
+                || self.window_preset.size(),
+                |monitor| WindowSizePreset::closest_preset(monitor.x, monitor.y).size(),
+            )
         } else {
             self.window_preset.size()
         };
@@ -204,9 +202,10 @@ impl UserSettings {
     /// ローカルJSONファイルから設定を読み込み（存在しない場合や破損時はデフォルト）
     pub fn load_from_file_or_default(path: &str) -> Self {
         if let Ok(content) = std::fs::read_to_string(path)
-            && let Ok(settings) = serde_json::from_str::<Self>(&content) {
-                return settings;
-            }
+            && let Ok(settings) = serde_json::from_str::<Self>(&content)
+        {
+            return settings;
+        }
         Self::default()
     }
 }
@@ -295,9 +294,10 @@ impl WindowConfig {
 
         // プリセット指定の確認
         if let Some(preset_str) = get_var("GUILD_WINDOW_PRESET")
-            && let Some(preset) = WindowSizePreset::from_str_name(&preset_str) {
-                config.default_size = preset.size();
-            }
+            && let Some(preset) = WindowSizePreset::from_str_name(&preset_str)
+        {
+            config.default_size = preset.size();
+        }
 
         // 個別幅・高さ指定の確認（プリセット指定より優先）
         let w_res = get_var("GUILD_WINDOW_WIDTH").and_then(|v| v.parse::<f32>().ok());
@@ -381,32 +381,74 @@ mod tests {
         assert_eq!(fourk.size(), [3840.0, 2160.0]);
         assert!((fourk.aspect_ratio() - (16.0 / 9.0)).abs() < 0.01);
 
-        assert_eq!(WindowSizePreset::from_str_name("auto"), Some(WindowSizePreset::Auto));
-        assert_eq!(WindowSizePreset::from_str_name("compact"), Some(WindowSizePreset::Compact));
-        assert_eq!(WindowSizePreset::from_str_name("standard"), Some(WindowSizePreset::Standard));
-        assert_eq!(WindowSizePreset::from_str_name("large"), Some(WindowSizePreset::Large));
-        assert_eq!(WindowSizePreset::from_str_name("fullhd"), Some(WindowSizePreset::FullHd));
-        assert_eq!(WindowSizePreset::from_str_name("wqhd"), Some(WindowSizePreset::Wqhd));
-        assert_eq!(WindowSizePreset::from_str_name("4k"), Some(WindowSizePreset::FourK));
+        assert_eq!(
+            WindowSizePreset::from_str_name("auto"),
+            Some(WindowSizePreset::Auto)
+        );
+        assert_eq!(
+            WindowSizePreset::from_str_name("compact"),
+            Some(WindowSizePreset::Compact)
+        );
+        assert_eq!(
+            WindowSizePreset::from_str_name("standard"),
+            Some(WindowSizePreset::Standard)
+        );
+        assert_eq!(
+            WindowSizePreset::from_str_name("large"),
+            Some(WindowSizePreset::Large)
+        );
+        assert_eq!(
+            WindowSizePreset::from_str_name("fullhd"),
+            Some(WindowSizePreset::FullHd)
+        );
+        assert_eq!(
+            WindowSizePreset::from_str_name("wqhd"),
+            Some(WindowSizePreset::Wqhd)
+        );
+        assert_eq!(
+            WindowSizePreset::from_str_name("4k"),
+            Some(WindowSizePreset::FourK)
+        );
         assert_eq!(WindowSizePreset::from_str_name("unknown"), None);
     }
 
     #[test]
     fn test_closest_preset_detection() {
         // 4K ディスプレイ -> 4K UHD
-        assert_eq!(WindowSizePreset::closest_preset(3840.0, 2160.0), WindowSizePreset::FourK);
+        assert_eq!(
+            WindowSizePreset::closest_preset(3840.0, 2160.0),
+            WindowSizePreset::FourK
+        );
         // WQHD ディスプレイ -> WQHD
-        assert_eq!(WindowSizePreset::closest_preset(2560.0, 1440.0), WindowSizePreset::Wqhd);
+        assert_eq!(
+            WindowSizePreset::closest_preset(2560.0, 1440.0),
+            WindowSizePreset::Wqhd
+        );
         // フルHD ディスプレイ -> フルHD
-        assert_eq!(WindowSizePreset::closest_preset(1920.0, 1080.0), WindowSizePreset::FullHd);
+        assert_eq!(
+            WindowSizePreset::closest_preset(1920.0, 1080.0),
+            WindowSizePreset::FullHd
+        );
         // WUXGA (1920x1200) -> 最も近いフルHD
-        assert_eq!(WindowSizePreset::closest_preset(1920.0, 1200.0), WindowSizePreset::FullHd);
+        assert_eq!(
+            WindowSizePreset::closest_preset(1920.0, 1200.0),
+            WindowSizePreset::FullHd
+        );
         // 1600x900 -> Large
-        assert_eq!(WindowSizePreset::closest_preset(1600.0, 900.0), WindowSizePreset::Large);
+        assert_eq!(
+            WindowSizePreset::closest_preset(1600.0, 900.0),
+            WindowSizePreset::Large
+        );
         // 1366x768 ノートPC -> Standard
-        assert_eq!(WindowSizePreset::closest_preset(1366.0, 768.0), WindowSizePreset::Standard);
+        assert_eq!(
+            WindowSizePreset::closest_preset(1366.0, 768.0),
+            WindowSizePreset::Standard
+        );
         // 1024x768 / 1024x640 -> Compact
-        assert_eq!(WindowSizePreset::closest_preset(1024.0, 768.0), WindowSizePreset::Compact);
+        assert_eq!(
+            WindowSizePreset::closest_preset(1024.0, 768.0),
+            WindowSizePreset::Compact
+        );
     }
 
     #[test]
@@ -495,7 +537,9 @@ mod tests {
         settings.is_muted = true;
 
         // 保存
-        settings.save_to_file(test_path).expect("save should succeed");
+        settings
+            .save_to_file(test_path)
+            .expect("save should succeed");
 
         // 読み込み
         let loaded = UserSettings::load_from_file_or_default(test_path);

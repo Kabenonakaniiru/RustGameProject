@@ -1,4 +1,4 @@
-use crate::ui::config::{UserSettings, WindowSizePreset, SETTINGS_FILE_PATH};
+use crate::ui::config::{SETTINGS_FILE_PATH, UserSettings, WindowSizePreset};
 use eframe::egui;
 
 /// 設定メニューの描画結果（app.rs 側で処理するアクション）

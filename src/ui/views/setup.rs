@@ -62,17 +62,14 @@ impl SetupForm {
     /// シード値を取得（空欄の場合はシステム時刻ベースの乱数値）
     #[must_use]
     pub fn seed(&self) -> u64 {
-        self.seed_input
-            .trim()
-            .parse::<u64>()
-            .unwrap_or_else(|_| {
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(42, |d| {
-                        let ms = d.as_millis();
-                        u64::try_from(ms & 0xFFFF_FFFF_FFFF_FFFF).unwrap_or(42)
-                    })
-            })
+        self.seed_input.trim().parse::<u64>().unwrap_or_else(|_| {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(42, |d| {
+                    let ms = d.as_millis();
+                    u64::try_from(ms & 0xFFFF_FFFF_FFFF_FFFF).unwrap_or(42)
+                })
+        })
     }
 }
 

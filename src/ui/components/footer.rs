@@ -14,7 +14,10 @@ pub fn render(ui: &mut egui::Ui, state: &GameState) {
 
                 if let Some(size) = screen_size {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.small(format!("🖥️ ウィンドウサイズ: {:.0} x {:.0}", size.x, size.y));
+                        ui.small(format!(
+                            "🖥️ ウィンドウサイズ: {:.0} x {:.0}",
+                            size.x, size.y
+                        ));
                     });
                 }
             });

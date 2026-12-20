@@ -1,5 +1,5 @@
-use crate::core::finance::{build_monthly_summaries, LedgerKind, MonthlySummary};
 use crate::core::GameState;
+use crate::core::finance::{LedgerKind, MonthlySummary, build_monthly_summaries};
 use eframe::egui;
 
 pub fn render(ui: &mut egui::Ui, state: &GameState) {
@@ -111,11 +111,7 @@ pub fn render(ui: &mut egui::Ui, state: &GameState) {
                                 };
                                 ui.colored_label(
                                     color,
-                                    format!(
-                                        "{}{} G",
-                                        if net >= 0 { "+" } else { "" },
-                                        net
-                                    ),
+                                    format!("{}{} G", if net >= 0 { "+" } else { "" }, net),
                                 );
                                 ui.end_row();
                             }
@@ -283,7 +279,10 @@ fn render_bar_chart(ui: &mut egui::Ui, summaries: &[MonthlySummary]) {
 
         // 月ラベル
         painter.text(
-            egui::pos2(slot_left + slot_w / 2.0, rect.bottom() - padding_bottom + 4.0),
+            egui::pos2(
+                slot_left + slot_w / 2.0,
+                rect.bottom() - padding_bottom + 4.0,
+            ),
             egui::Align2::CENTER_TOP,
             format!("{}月", s.month),
             egui::FontId::proportional(10.0),
@@ -323,7 +322,11 @@ fn summary_card(ui: &mut egui::Ui, title: &str, value: &str, color: egui::Color3
         .inner_margin(egui::Margin::symmetric(14, 10))
         .show(ui, |ui| {
             ui.set_min_width(160.0);
-            ui.label(egui::RichText::new(title).small().color(egui::Color32::GRAY));
+            ui.label(
+                egui::RichText::new(title)
+                    .small()
+                    .color(egui::Color32::GRAY),
+            );
             ui.colored_label(color, egui::RichText::new(value).heading());
         });
 }

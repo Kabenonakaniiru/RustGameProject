@@ -1,6 +1,6 @@
-use std::collections::HashMap;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// 市場相場の変動対象となるアイテムカテゴリ一覧（決定論的RNGの反復順を保証）
 pub const MARKET_CATEGORIES: &[&str] = &[
@@ -212,9 +212,9 @@ pub fn add_or_merge_inventory_item(inventory: &mut Vec<InventoryItem>, item: Inv
         let add_count = i64::from(item.count);
         let sum_count = old_count + add_count;
 
-        let avg_buy =
-            ((existing.buy_price * old_count + item.buy_price * add_count) as f64 / sum_count as f64)
-                .round() as i64;
+        let avg_buy = ((existing.buy_price * old_count + item.buy_price * add_count) as f64
+            / sum_count as f64)
+            .round() as i64;
         let avg_market = ((existing.market_price * old_count + item.market_price * add_count)
             as f64
             / sum_count as f64)
@@ -287,7 +287,11 @@ mod tests {
             );
         }
         // 30日経過すれば少なくともいずれかのカテゴリが初期値1.0から変動している
-        assert!(MARKET_CATEGORIES.iter().any(|&cat| (m1[cat] - 1.0).abs() > f64::EPSILON));
+        assert!(
+            MARKET_CATEGORIES
+                .iter()
+                .any(|&cat| (m1[cat] - 1.0).abs() > f64::EPSILON)
+        );
     }
 
     #[test]

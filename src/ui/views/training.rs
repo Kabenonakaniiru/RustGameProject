@@ -1,6 +1,6 @@
+use crate::core::GameState;
 use crate::core::adventurer::AdventurerStatus;
 use crate::core::training::suggested_instructor_salary;
-use crate::core::GameState;
 use eframe::egui;
 
 #[derive(Debug)]

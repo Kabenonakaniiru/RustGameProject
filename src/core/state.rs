@@ -1,20 +1,22 @@
-use std::collections::HashMap;
 use rand::{Rng, SeedableRng};
 use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
-use super::adventurer::{generate_recruit, Adventurer, AdventurerStatus, DeathCause, Skill, SkillType, Stats};
+use super::adventurer::{
+    Adventurer, AdventurerStatus, DeathCause, Skill, SkillType, Stats, generate_recruit,
+};
 use super::audit::MonthlyAudit;
-use super::finance::{build_ledger_breakdown, LedgerBreakdown, LedgerEntry, LedgerKind, Staff};
+use super::finance::{LedgerBreakdown, LedgerEntry, LedgerKind, Staff, build_ledger_breakdown};
 use super::guild_rank::{GuildRank, PromotionRequirement};
 use super::inventory::{
-    add_or_merge_inventory_item, category_multiplier, default_market_multipliers,
-    evaluate_inventory, fluctuate_market_multipliers, InventoryItem, InventoryValuation,
-    MarketTrend,
+    InventoryItem, InventoryValuation, MarketTrend, add_or_merge_inventory_item,
+    category_multiplier, default_market_multipliers, evaluate_inventory,
+    fluctuate_market_multipliers,
 };
 use super::meta::HallOfFameAdventurer;
 use super::party::Party;
-use super::quest::{generate_quest, ClientFaction, Quest, QuestDifficulty, QuestReport};
+use super::quest::{ClientFaction, Quest, QuestDifficulty, QuestReport, generate_quest};
 use super::training::TrainingDojo;
 
 pub const DAYS_PER_YEAR: u32 = 365;
@@ -341,8 +343,14 @@ impl GameState {
 
         // 初期ログをプレイヤープロファイルに合わせて差し替え
         state.logs = vec![
-            format!("【開業】『{}』が{}にて営業を開始しました。", state.guild_name, state.location),
-            format!("【着任】ギルドマスター {} が経営の指揮を執ります。", state.master_name),
+            format!(
+                "【開業】『{}』が{}にて営業を開始しました。",
+                state.guild_name, state.location
+            ),
+            format!(
+                "【着任】ギルドマスター {} が経営の指揮を執ります。",
+                state.master_name
+            ),
             "【通達】固定資産税・光熱費・職員給与は毎日自動引き落としされます。".to_string(),
             "【新体制】スキル制および最大10名編成の連携システムが始動しました。".to_string(),
         ];
@@ -445,7 +453,9 @@ impl GameState {
         }
 
         // 3. 訓練所での日次修練処理
-        let dojo_msgs = self.training_dojo.process_daily_training(&mut self.adventurers);
+        let dojo_msgs = self
+            .training_dojo
+            .process_daily_training(&mut self.adventurers);
         for msg in dojo_msgs {
             self.add_log(msg);
         }
@@ -570,7 +580,9 @@ impl GameState {
             let mut injured_logs = Vec::new();
             for (adv_id, days) in resolution.injured_member_ids {
                 if let Some(adv) = self.adventurers.iter_mut().find(|a| a.id == adv_id) {
-                    adv.status = AdventurerStatus::Injured { days_remaining: days };
+                    adv.status = AdventurerStatus::Injured {
+                        days_remaining: days,
+                    };
                     injured_names.push((adv.name.clone(), days));
                     injured_logs.push(format!(
                         "【療養入院】{} はクエストでの負傷により {} 日間の療養に入ります。",
@@ -617,10 +629,11 @@ impl GameState {
             // 無事なメンバーは待機中に復帰
             for &m_id in &self.parties[p_idx].member_ids {
                 if let Some(adv) = self.adventurers.iter_mut().find(|a| a.id == m_id)
-                    && matches!(adv.status, AdventurerStatus::OnQuest { quest_id: qid } if qid == quest_id) {
-                        adv.status = AdventurerStatus::Standby;
-                        adv.completed_quests += 1;
-                    }
+                    && matches!(adv.status, AdventurerStatus::OnQuest { quest_id: qid } if qid == quest_id)
+                {
+                    adv.status = AdventurerStatus::Standby;
+                    adv.completed_quests += 1;
+                }
             }
 
             // 直近のクエスト完了報告を記録（UI通知用）
@@ -654,7 +667,9 @@ impl GameState {
             adv.age_one_year();
 
             // 寿命チェック
-            if adv.age >= adv.natural_lifespan && !matches!(adv.status, AdventurerStatus::Fallen { .. }) {
+            if adv.age >= adv.natural_lifespan
+                && !matches!(adv.status, AdventurerStatus::Fallen { .. })
+            {
                 deceased_info.push((adv.id, adv.name.clone(), adv.age));
             }
         }
@@ -696,7 +711,9 @@ impl GameState {
 
     /// 月次監査の実行・上納金引き落とし・ゲームオーバー判定
     pub fn process_monthly_audit(&mut self) {
-        let report = self.audit.execute_audit(self.day, self.guild_rank, self.gold);
+        let report = self
+            .audit
+            .execute_audit(self.day, self.guild_rank, self.gold);
 
         // 上納金の控除
         if report.tribute_paid > 0 {
@@ -716,22 +733,28 @@ impl GameState {
     pub fn check_promotion(&mut self) {
         if let Some(next_rank) = self.guild_rank.next_rank()
             && let Some(req) = PromotionRequirement::for_rank(next_rank)
-                && req.is_met(self.reputation, &self.faction_trust, self.total_quests_completed, self.day) {
-                    let prev_rank = self.guild_rank;
-                    self.guild_rank = next_rank;
+            && req.is_met(
+                self.reputation,
+                &self.faction_trust,
+                self.total_quests_completed,
+                self.day,
+            )
+        {
+            let prev_rank = self.guild_rank;
+            self.guild_rank = next_rank;
 
-                    self.add_log(format!(
+            self.add_log(format!(
                         "【ギルド昇格！】ギルドランクが {} から {} へ昇格しました！連盟からの信頼がさらに厚くなりました。",
                         prev_rank.display_name(),
                         next_rank.display_name()
                     ));
 
-                    // Sランク（最高峰）到達でゲームクリア
-                    if next_rank == GuildRank::S {
-                        self.game_cleared = true;
-                        self.add_log("【祝・ゲームクリア】伝説のSランクギルドへ到達しました！歴史にその名を刻み、エンディングを迎えます。");
-                    }
-                }
+            // Sランク（最高峰）到達でゲームクリア
+            if next_rank == GuildRank::S {
+                self.game_cleared = true;
+                self.add_log("【祝・ゲームクリア】伝説のSランクギルドへ到達しました！歴史にその名を刻み、エンディングを迎えます。");
+            }
+        }
     }
 
     /// 新規部隊（パーティ）を結成する
@@ -748,7 +771,9 @@ impl GameState {
         let new_id = self.parties.iter().map(|p| p.id).max().unwrap_or(0) + 1;
         let party = Party::new(new_id, trimmed);
         self.parties.push(party);
-        self.add_log(format!("【部隊結成】新たな部隊『{trimmed}』が結成されました。"));
+        self.add_log(format!(
+            "【部隊結成】新たな部隊『{trimmed}』が結成されました。"
+        ));
         Ok(new_id)
     }
 
@@ -766,12 +791,18 @@ impl GameState {
 
         let party_name = self.parties[pos].name.clone();
         self.parties.remove(pos);
-        self.add_log(format!("【部隊解散】部隊『{party_name}』が解散されました。"));
+        self.add_log(format!(
+            "【部隊解散】部隊『{party_name}』が解散されました。"
+        ));
         Ok(())
     }
 
     /// 冒険者を部隊（パーティ）に配属する
-    pub fn add_party_member(&mut self, party_id: u64, adventurer_id: u64) -> Result<(), &'static str> {
+    pub fn add_party_member(
+        &mut self,
+        party_id: u64,
+        adventurer_id: u64,
+    ) -> Result<(), &'static str> {
         // 冒険者の存在と状態チェック
         let adv_name = {
             let adv = self
@@ -786,7 +817,11 @@ impl GameState {
         };
 
         // 既に他の部隊に所属していないか確認
-        if let Some(existing_party) = self.parties.iter().find(|p| p.member_ids.contains(&adventurer_id)) {
+        if let Some(existing_party) = self
+            .parties
+            .iter()
+            .find(|p| p.member_ids.contains(&adventurer_id))
+        {
             if existing_party.id == party_id {
                 return Err("既にこの部隊に配属されています");
             }
@@ -810,7 +845,11 @@ impl GameState {
     }
 
     /// 冒険者を部隊（パーティ）から除外する
-    pub fn remove_party_member(&mut self, party_id: u64, adventurer_id: u64) -> Result<(), &'static str> {
+    pub fn remove_party_member(
+        &mut self,
+        party_id: u64,
+        adventurer_id: u64,
+    ) -> Result<(), &'static str> {
         if self.is_party_on_quest(party_id) {
             return Err("出撃中の部隊からはメンバーを除外できません");
         }
@@ -818,7 +857,8 @@ impl GameState {
         let adv_name = self
             .adventurers
             .iter()
-            .find(|a| a.id == adventurer_id).map_or_else(|| format!("ID:{adventurer_id}"), |a| a.name.clone());
+            .find(|a| a.id == adventurer_id)
+            .map_or_else(|| format!("ID:{adventurer_id}"), |a| a.name.clone());
 
         let party = self
             .parties
@@ -839,7 +879,9 @@ impl GameState {
 
     /// 冒険者が所属している部隊を取得
     pub fn get_adventurer_party(&self, adventurer_id: u64) -> Option<&Party> {
-        self.parties.iter().find(|p| p.member_ids.contains(&adventurer_id))
+        self.parties
+            .iter()
+            .find(|p| p.member_ids.contains(&adventurer_id))
     }
 
     /// 部隊の代表者（先頭の冒険者）を取得
@@ -851,7 +893,9 @@ impl GameState {
 
     /// 部隊が現在クエストに出撃中かどうか
     pub fn is_party_on_quest(&self, party_id: u64) -> bool {
-        self.quests.iter().any(|q| q.is_dispatched && q.assigned_party_id == Some(party_id))
+        self.quests
+            .iter()
+            .any(|q| q.is_dispatched && q.assigned_party_id == Some(party_id))
     }
 
     /// クエスト完了報告をすべて消去（確認完了）
@@ -860,7 +904,11 @@ impl GameState {
     }
 
     /// パーティをクエストに派遣する（新設計）
-    pub fn dispatch_quest_party(&mut self, quest_idx: usize, party_id: u64) -> Result<(), &'static str> {
+    pub fn dispatch_quest_party(
+        &mut self,
+        quest_idx: usize,
+        party_id: u64,
+    ) -> Result<(), &'static str> {
         if quest_idx >= self.quests.len() {
             return Err("クエストが存在しません");
         }
@@ -869,14 +917,22 @@ impl GameState {
         }
         let quest_id = self.quests[quest_idx].id;
 
-        let party = self.parties.iter().find(|p| p.id == party_id).ok_or("パーティが存在しません")?;
+        let party = self
+            .parties
+            .iter()
+            .find(|p| p.id == party_id)
+            .ok_or("パーティが存在しません")?;
         if party.member_ids.is_empty() {
             return Err("パーティにメンバーがいません");
         }
 
         // 全メンバーが待機可能か確認
         for &m_id in &party.member_ids {
-            let adv = self.adventurers.iter().find(|a| a.id == m_id).ok_or("冒険者が見つかりません")?;
+            let adv = self
+                .adventurers
+                .iter()
+                .find(|a| a.id == m_id)
+                .ok_or("冒険者が見つかりません")?;
             if !adv.status.is_available() {
                 return Err("パーティ内に派遣不可能な冒険者が含まれています");
             }
@@ -905,21 +961,26 @@ impl GameState {
 
     /// 旧UI・テスト互換ヘルパー: 単独冒険者を派遣する
     pub fn dispatch_quest(&mut self, quest_idx: usize, adventurer_name: &str) -> bool {
-        let adv_id = match self.adventurers.iter().find(|a| a.name == adventurer_name && a.status.is_available()) {
+        let adv_id = match self
+            .adventurers
+            .iter()
+            .find(|a| a.name == adventurer_name && a.status.is_available())
+        {
             Some(a) => a.id,
             None => return false,
         };
 
         // この冒険者が所属するパーティを探すか、単独臨時パーティを即席編成
-        let party_id = if let Some(existing) = self.parties.iter().find(|p| p.member_ids.contains(&adv_id)) {
-            existing.id
-        } else {
-            let new_id = (self.parties.len() as u64) + 100;
-            let mut p = Party::new(new_id, format!("{adventurer_name}隊"));
-            let _ = p.add_member(adv_id);
-            self.parties.push(p);
-            new_id
-        };
+        let party_id =
+            if let Some(existing) = self.parties.iter().find(|p| p.member_ids.contains(&adv_id)) {
+                existing.id
+            } else {
+                let new_id = (self.parties.len() as u64) + 100;
+                let mut p = Party::new(new_id, format!("{adventurer_name}隊"));
+                let _ = p.add_member(adv_id);
+                self.parties.push(p);
+                new_id
+            };
 
         self.dispatch_quest_party(quest_idx, party_id).is_ok()
     }
@@ -1024,7 +1085,9 @@ impl GameState {
             let quest = generate_quest(new_id, self.guild_rank, &mut self.rng);
             let title = quest.title.clone();
             self.quests.push(quest);
-            self.add_log(format!("【新規依頼】新しいクエスト『{title}』が掲示板に追加されました。"));
+            self.add_log(format!(
+                "【新規依頼】新しいクエスト『{title}』が掲示板に追加されました。"
+            ));
         }
     }
 
@@ -1077,9 +1140,7 @@ impl GameState {
         }
         let name = self.pending_recruits[idx].name.clone();
         self.pending_recruits.remove(idx);
-        self.add_log(format!(
-            "【見送り】{name} の入団申請をお断りしました。"
-        ));
+        self.add_log(format!("【見送り】{name} の入団申請をお断りしました。"));
         Ok(())
     }
 
@@ -1115,7 +1176,11 @@ impl GameState {
     }
 
     /// 引退済み冒険者を訓練所教官として雇用する
-    pub fn hire_as_instructor(&mut self, adventurer_id: u64, daily_salary: i64) -> Result<(), &'static str> {
+    pub fn hire_as_instructor(
+        &mut self,
+        adventurer_id: u64,
+        daily_salary: i64,
+    ) -> Result<(), &'static str> {
         let adv = self
             .adventurers
             .iter()

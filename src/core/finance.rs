@@ -163,7 +163,10 @@ pub fn build_monthly_summaries(entries: &[LedgerEntry]) -> Vec<MonthlySummary> {
     let month_count = ((max_day - 1) / 30) + 1;
 
     let mut summaries: Vec<MonthlySummary> = (1..=month_count)
-        .map(|m| MonthlySummary { month: m, ..Default::default() })
+        .map(|m| MonthlySummary {
+            month: m,
+            ..Default::default()
+        })
         .collect();
 
     for entry in entries {

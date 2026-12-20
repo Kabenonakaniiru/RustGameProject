@@ -1,5 +1,5 @@
-use crate::core::inventory::{MarketTrend, MARKET_CATEGORIES};
 use crate::core::GameState;
+use crate::core::inventory::{MARKET_CATEGORIES, MarketTrend};
 use eframe::egui;
 
 /// 描画中に発生する市場操作を蓄積するためのアクション（Action パターン）
@@ -66,7 +66,9 @@ fn render_valuation_summary(ui: &mut egui::Ui, state: &GameState) {
                 valuation.total_effective_value
             ));
             ui.separator();
-            ui.strong(format!("推定総資産（資金+在庫）: {estimated_total_assets} G"));
+            ui.strong(format!(
+                "推定総資産（資金+在庫）: {estimated_total_assets} G"
+            ));
         });
         ui.add_space(2.0);
         ui.horizontal_wrapped(|ui| {
@@ -117,10 +119,7 @@ fn render_market_board(ui: &mut egui::Ui, state: &GameState) {
 
                     ui.horizontal(|ui| {
                         ui.label(format!("{category}:"));
-                        ui.colored_label(
-                            trend_color(trend),
-                            format_trend_badge(mult, trend),
-                        );
+                        ui.colored_label(trend_color(trend), format_trend_badge(mult, trend));
                         if stock_count > 0 {
                             ui.small(format!("[在庫 {stock_count}]"));
                         }
@@ -134,11 +133,7 @@ fn render_market_board(ui: &mut egui::Ui, state: &GameState) {
     });
 }
 
-fn render_bulk_sell_bar(
-    ui: &mut egui::Ui,
-    state: &GameState,
-    actions: &mut Vec<MarketAction>,
-) {
+fn render_bulk_sell_bar(ui: &mut egui::Ui, state: &GameState, actions: &mut Vec<MarketAction>) {
     let valuation = state.inventory_valuation();
     let can_sell_all = !state.inventory.is_empty() && valuation.total_effective_value > 0;
 
@@ -163,11 +158,7 @@ fn render_bulk_sell_bar(
     });
 }
 
-fn render_inventory_table(
-    ui: &mut egui::Ui,
-    state: &GameState,
-    actions: &mut Vec<MarketAction>,
-) {
+fn render_inventory_table(ui: &mut egui::Ui, state: &GameState, actions: &mut Vec<MarketAction>) {
     if state.inventory.is_empty() {
         ui.colored_label(
             egui::Color32::GRAY,
@@ -344,23 +335,29 @@ mod tests {
             format_trend_badge(0.75, MarketTrend::Slump),
             "▼▼ 低迷 (75%)"
         );
-        assert_ne!(trend_color(MarketTrend::Surge), trend_color(MarketTrend::Slump));
+        assert_ne!(
+            trend_color(MarketTrend::Surge),
+            trend_color(MarketTrend::Slump)
+        );
         assert_ne!(profit_color(10), profit_color(-10));
     }
 
     #[test]
     fn test_apply_market_actions_sell_one_stack_and_all() {
         let mut state = GameState::new_default();
-        state.market_multipliers.insert("魔物部位".to_string(), 1.30);
-        state.market_multipliers.insert("魔導素材".to_string(), 0.80);
+        state
+            .market_multipliers
+            .insert("魔物部位".to_string(), 1.30);
+        state
+            .market_multipliers
+            .insert("魔導素材".to_string(), 0.80);
 
         let initial_len = state.inventory.len();
         assert!(initial_len >= 2);
         let first_count = state.inventory[0].count;
         let first_unit = state.effective_item_sell_price(&state.inventory[0]);
-        let second_total = state.inventory[1].effective_total_value(
-            state.market_multiplier(&state.inventory[1].category),
-        );
+        let second_total = state.inventory[1]
+            .effective_total_value(state.market_multiplier(&state.inventory[1].category));
 
         let gold_before = state.gold;
         // 複数操作を同一フレームで適用してもインデックスずれなく処理されること

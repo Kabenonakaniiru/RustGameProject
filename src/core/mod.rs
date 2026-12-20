@@ -10,15 +10,19 @@ pub mod state;
 pub mod training;
 
 pub use adventurer::{Adventurer, AdventurerStatus, DeathCause, Skill, SkillType, Stats};
-pub use audit::{AuditReport, AuditResult, MonthlyAudit, AUDIT_PERIOD_DAYS, MAX_CONSECUTIVE_FAILURES};
+pub use audit::{
+    AUDIT_PERIOD_DAYS, AuditReport, AuditResult, MAX_CONSECUTIVE_FAILURES, MonthlyAudit,
+};
 pub use finance::Staff;
 pub use guild_rank::{
     FactionTrustRequirement, FactionTrustStatus, GuildRank, PromotionRequirement,
 };
 pub use inventory::{InventoryItem, InventoryValuation, MarketTrend};
 pub use meta::{HallOfFameAdventurer, MetaState};
-pub use party::{Party, MAX_PARTY_MEMBERS};
-pub use quest::{ClientFaction, Quest, QuestDifficulty, QuestOutcomeType, QuestReport, QuestResolution};
+pub use party::{MAX_PARTY_MEMBERS, Party};
+pub use quest::{
+    ClientFaction, Quest, QuestDifficulty, QuestOutcomeType, QuestReport, QuestResolution,
+};
 pub use state::GameState;
 pub use training::{Instructor, TrainingDojo};
 
@@ -33,8 +37,8 @@ pub const SAVE_DIR: &str = "saves";
 /// セーブスロットのサマリー情報（タイトル画面での一覧表示用）
 #[derive(Debug, Clone)]
 pub struct SaveSlotInfo {
-    pub slot: usize,          // スロット番号 (1〜5)
-    pub file_path: String,    // ファイルパス
+    pub slot: usize,       // スロット番号 (1〜5)
+    pub file_path: String, // ファイルパス
     pub guild_name: String,
     pub master_name: String,
     pub location: String,
@@ -111,8 +115,7 @@ pub fn delete_save_slot(slot: usize) -> Result<(), std::io::Error> {
 pub fn save_game(state: &GameState, path: impl AsRef<Path>) -> Result<(), std::io::Error> {
     let file = File::create(path)?;
     let writer = BufWriter::new(file);
-    serde_json::to_writer_pretty(writer, state)
-        .map_err(std::io::Error::other)?;
+    serde_json::to_writer_pretty(writer, state).map_err(std::io::Error::other)?;
     Ok(())
 }
 
@@ -120,8 +123,7 @@ pub fn save_game(state: &GameState, path: impl AsRef<Path>) -> Result<(), std::i
 pub fn load_game(path: impl AsRef<Path>) -> Result<GameState, std::io::Error> {
     let file = File::open(path)?;
     let reader = BufReader::new(file);
-    let state = serde_json::from_reader(reader)
-        .map_err(std::io::Error::other)?;
+    let state = serde_json::from_reader(reader).map_err(std::io::Error::other)?;
     Ok(state)
 }
 
@@ -215,7 +217,10 @@ mod tests {
 
         assert!(state.quests[0].is_dispatched);
         assert_eq!(state.quests[0].days_remaining, 1);
-        assert_eq!(state.adventurers[0].status, AdventurerStatus::OnQuest { quest_id });
+        assert_eq!(
+            state.adventurers[0].status,
+            AdventurerStatus::OnQuest { quest_id }
+        );
         // 既に派遣中のクエストへの二重派遣は拒否される
         assert!(state.dispatch_quest_party(0, 1).is_err());
 
@@ -290,7 +295,9 @@ mod tests {
         // エレナ（index=1）を引退させ教官として雇用
         let elena_id = state.adventurers[1].id;
         state.adventurers[1].status = AdventurerStatus::Retired;
-        state.hire_as_instructor(elena_id, 50).expect("教官採用に成功するべき");
+        state
+            .hire_as_instructor(elena_id, 50)
+            .expect("教官採用に成功するべき");
         assert!(state.training_dojo.is_instructor(elena_id));
 
         // 寿命を次の advance_day() で超えるよう設定
@@ -335,7 +342,13 @@ mod tests {
         state.advance_day();
 
         // 82歳に達して老衰永眠となり、殿堂（Hall of Fame）に登録される
-        assert!(matches!(state.adventurers[1].status, AdventurerStatus::Fallen { cause: DeathCause::NaturalDeath, .. }));
+        assert!(matches!(
+            state.adventurers[1].status,
+            AdventurerStatus::Fallen {
+                cause: DeathCause::NaturalDeath,
+                ..
+            }
+        ));
         assert!(!state.hall_of_fame.is_empty());
         assert_eq!(state.hall_of_fame[0].name, "エレナ");
     }
@@ -385,7 +398,12 @@ mod tests {
             let recruit_name = state.pending_recruits[0].name.clone();
             state.accept_recruit(0).expect("採用に成功するべき");
             assert_eq!(state.adventurers.len(), initial_adv_count + 1);
-            assert!(state.adventurers.last().is_some_and(|a| a.name == recruit_name));
+            assert!(
+                state
+                    .adventurers
+                    .last()
+                    .is_some_and(|a| a.name == recruit_name)
+            );
 
             if !state.pending_recruits.is_empty() {
                 let prev_len = state.pending_recruits.len();
@@ -464,17 +482,18 @@ mod tests {
         assert_eq!(default_state.rng_seed, 42);
 
         // プロファイル指定初期化
-        let custom_state = GameState::new_with_profile(
-            "蒼穹の冒険者ギルド",
-            "アシュレイ",
-            "港町",
-            12345,
-        );
+        let custom_state =
+            GameState::new_with_profile("蒼穹の冒険者ギルド", "アシュレイ", "港町", 12345);
         assert_eq!(custom_state.guild_name, "蒼穹の冒険者ギルド");
         assert_eq!(custom_state.master_name, "アシュレイ");
         assert_eq!(custom_state.location, "港町");
         assert_eq!(custom_state.rng_seed, 12345);
-        assert!(custom_state.logs.iter().any(|l| l.contains("蒼穹の冒険者ギルド") && l.contains("港町")));
+        assert!(
+            custom_state
+                .logs
+                .iter()
+                .any(|l| l.contains("蒼穹の冒険者ギルド") && l.contains("港町"))
+        );
         assert!(custom_state.logs.iter().any(|l| l.contains("アシュレイ")));
     }
 
@@ -552,33 +571,46 @@ mod tests {
         let mut state = GameState::new_default();
 
         // 1. 新部隊を結成
-        let new_party_id = state.create_party("第二精鋭分隊").expect("Party creation should succeed");
+        let new_party_id = state
+            .create_party("第二精鋭分隊")
+            .expect("Party creation should succeed");
         assert_eq!(state.parties.len(), 2);
         assert_eq!(state.parties[1].id, new_party_id);
         assert_eq!(state.parties[1].name, "第二精鋭分隊");
 
         // 2. 待機中冒険者（ID 5: クルト）を配属
         assert!(state.parties[1].member_ids.is_empty());
-        state.add_party_member(new_party_id, 5).expect("Should add Kuruto to party");
+        state
+            .add_party_member(new_party_id, 5)
+            .expect("Should add Kuruto to party");
         assert_eq!(state.parties[1].member_ids, vec![5]);
-        assert_eq!(state.get_adventurer_party(5).map(|p| p.id), Some(new_party_id));
+        assert_eq!(
+            state.get_adventurer_party(5).map(|p| p.id),
+            Some(new_party_id)
+        );
 
         // 3. 既に第一遊撃小隊に所属している冒険者（ID 1: アレン）を二重配属しようとするとエラー
         let dup_res = state.add_party_member(new_party_id, 1);
         assert!(dup_res.is_err());
 
         // 4. メンバー除外
-        state.remove_party_member(new_party_id, 5).expect("Should remove member");
+        state
+            .remove_party_member(new_party_id, 5)
+            .expect("Should remove member");
         assert!(state.parties[1].member_ids.is_empty());
 
         // 5. 部隊解散
-        state.disband_party(new_party_id).expect("Should disband empty standby party");
+        state
+            .disband_party(new_party_id)
+            .expect("Should disband empty standby party");
         assert_eq!(state.parties.len(), 1);
 
         // 6. クエスト派遣と完了報告の生成
         assert!(state.latest_quest_reports.is_empty());
         let party_id = state.parties[0].id;
-        state.dispatch_quest_party(0, party_id).expect("Dispatch should succeed");
+        state
+            .dispatch_quest_party(0, party_id)
+            .expect("Dispatch should succeed");
         assert!(state.is_party_on_quest(party_id));
 
         // 派遣中の部隊は解散できない
@@ -608,26 +640,40 @@ mod tests {
 
         // 初期パーティには先頭にアレン（ID 1）がいる
         assert_eq!(state.parties[0].leader_id(), Some(1));
-        let leader = state.get_party_leader(first_party_id).expect("Should have a leader");
+        let leader = state
+            .get_party_leader(first_party_id)
+            .expect("Should have a leader");
         assert_eq!(leader.name, "アレン");
 
         // 新規空パーティを結成
         let empty_party_id = state.create_party("第三分隊").expect("Should succeed");
-        let empty_party = state.parties.iter().find(|p| p.id == empty_party_id).unwrap();
+        let empty_party = state
+            .parties
+            .iter()
+            .find(|p| p.id == empty_party_id)
+            .unwrap();
         assert_eq!(empty_party.leader_id(), None);
         assert!(state.get_party_leader(empty_party_id).is_none());
 
         // 待機中のクルト（ID 5）を配属するとクルトが代表者になる
-        state.add_party_member(empty_party_id, 5).expect("Should add Kuruto");
-        let new_party = state.parties.iter().find(|p| p.id == empty_party_id).unwrap();
+        state
+            .add_party_member(empty_party_id, 5)
+            .expect("Should add Kuruto");
+        let new_party = state
+            .parties
+            .iter()
+            .find(|p| p.id == empty_party_id)
+            .unwrap();
         assert_eq!(new_party.leader_id(), Some(5));
-        let kuruto_leader = state.get_party_leader(empty_party_id).expect("Should have Kuruto");
+        let kuruto_leader = state
+            .get_party_leader(empty_party_id)
+            .expect("Should have Kuruto");
         assert_eq!(kuruto_leader.name, "クルト");
     }
 
     #[test]
     fn test_ledger_breakdown_separates_tribute_and_matches_monthly_summaries() {
-        use finance::{build_ledger_breakdown, build_monthly_summaries, LedgerEntry, LedgerKind};
+        use finance::{LedgerEntry, LedgerKind, build_ledger_breakdown, build_monthly_summaries};
 
         let entries = vec![
             LedgerEntry::new(2, LedgerKind::DailyExpense, 100),
@@ -650,12 +696,27 @@ mod tests {
 
         // 月次サマリー合計と完全一致すること
         let monthly = build_monthly_summaries(&entries);
-        assert_eq!(monthly.iter().map(|s| s.commission).sum::<i64>(), breakdown.commission);
-        assert_eq!(monthly.iter().map(|s| s.sales_revenue).sum::<i64>(), breakdown.sales_revenue);
-        assert_eq!(monthly.iter().map(|s| s.daily_expense).sum::<i64>(), breakdown.daily_expense);
-        assert_eq!(monthly.iter().map(|s| s.tribute).sum::<i64>(), breakdown.tribute);
         assert_eq!(
-            monthly.iter().map(finance::MonthlySummary::total_expense).sum::<i64>(),
+            monthly.iter().map(|s| s.commission).sum::<i64>(),
+            breakdown.commission
+        );
+        assert_eq!(
+            monthly.iter().map(|s| s.sales_revenue).sum::<i64>(),
+            breakdown.sales_revenue
+        );
+        assert_eq!(
+            monthly.iter().map(|s| s.daily_expense).sum::<i64>(),
+            breakdown.daily_expense
+        );
+        assert_eq!(
+            monthly.iter().map(|s| s.tribute).sum::<i64>(),
+            breakdown.tribute
+        );
+        assert_eq!(
+            monthly
+                .iter()
+                .map(finance::MonthlySummary::total_expense)
+                .sum::<i64>(),
             breakdown.total_expense()
         );
     }
@@ -681,7 +742,9 @@ mod tests {
         let mut state = GameState::new_default();
         state.gold = 5000;
         state.sell_item(0);
-        state.dispatch_quest_party(0, 1).expect("Dispatch should succeed");
+        state
+            .dispatch_quest_party(0, 1)
+            .expect("Dispatch should succeed");
 
         // 30日目の月次監査（上納金発生）まで進める
         for _ in 0..29 {
@@ -814,14 +877,20 @@ mod tests {
         assert_eq!(summary[0], ("総合名声".to_string(), 50, 50));
         assert_eq!(summary[1], ("クエスト完了数".to_string(), 3, 5));
         assert_eq!(summary[2], ("経過日数".to_string(), 10, 15));
-        assert_eq!(summary[3], ("勢力信頼度（いずれか1勢力）".to_string(), 15, 15));
+        assert_eq!(
+            summary[3],
+            ("勢力信頼度（いずれか1勢力）".to_string(), 15, 15)
+        );
 
         // 信頼度が負値の場合、progress_summary 上は 0 にクランプされ is_met は false
         let mut neg_trust = HashMap::new();
         neg_trust.insert(ClientFaction::Kingdom, -5);
         assert!(!req_e.is_met(100, &neg_trust, 10, 30));
         let neg_summary = req_e.progress_summary(100, &neg_trust, 10, 30);
-        assert_eq!(neg_summary[3], ("勢力信頼度（いずれか1勢力）".to_string(), 0, 15));
+        assert_eq!(
+            neg_summary[3],
+            ("勢力信頼度（いずれか1勢力）".to_string(), 0, 15)
+        );
 
         // All 条件 (Aランク) の進捗サマリー
         let req_a = PromotionRequirement::for_rank(GuildRank::A).unwrap();
@@ -862,21 +931,34 @@ mod tests {
 
         let mut state = GameState::new_default();
         let initial_valuation = state.inventory_valuation();
-        assert_eq!(initial_valuation.total_effective_value, initial_valuation.total_base_value);
+        assert_eq!(
+            initial_valuation.total_effective_value,
+            initial_valuation.total_base_value
+        );
 
         // 15日経過すると市場相場が変動し、在庫評価額も基準額と変化する
         for _ in 0..15 {
             state.advance_day();
         }
-        assert!(inventory::MARKET_CATEGORIES
-            .iter()
-            .any(|&cat| (state.market_multiplier(cat) - 1.0).abs() > f64::EPSILON));
+        assert!(
+            inventory::MARKET_CATEGORIES
+                .iter()
+                .any(|&cat| (state.market_multiplier(cat) - 1.0).abs() > f64::EPSILON)
+        );
 
         // 特定の相場倍率を設定して 1個売却 と 一括売却 の金額・利益整合を検証
-        state.market_multipliers.insert("魔物部位".to_string(), 1.30);
-        state.market_multipliers.insert("魔導素材".to_string(), 0.75);
-        state.market_multipliers.insert("薬草・植物".to_string(), 1.20);
-        state.market_multipliers.insert("毛皮・皮革".to_string(), 1.00);
+        state
+            .market_multipliers
+            .insert("魔物部位".to_string(), 1.30);
+        state
+            .market_multipliers
+            .insert("魔導素材".to_string(), 0.75);
+        state
+            .market_multipliers
+            .insert("薬草・植物".to_string(), 1.20);
+        state
+            .market_multipliers
+            .insert("毛皮・皮革".to_string(), 1.00);
 
         // 先頭アイテム: ゴブリンの爪 (魔物部位, buy=30, market=65, count=12)
         let first_item = state.inventory[0].clone();
@@ -925,7 +1007,9 @@ mod tests {
             if !state.is_party_on_quest(1)
                 && let Some(idx) = state.quests.iter().position(|q| !q.is_dispatched)
             {
-                state.dispatch_quest_party(idx, 1).expect("Dispatch should succeed");
+                state
+                    .dispatch_quest_party(idx, 1)
+                    .expect("Dispatch should succeed");
             }
             state.advance_day();
             if state.total_quests_completed >= completed_before + 5 {
@@ -955,7 +1039,10 @@ mod tests {
                 .expect("GameState JSON should be object")
                 .remove("market_multipliers");
         });
-        assert_eq!(loaded.market_multipliers, inventory::default_market_multipliers());
+        assert_eq!(
+            loaded.market_multipliers,
+            inventory::default_market_multipliers()
+        );
         assert_eq!(loaded.market_trend("魔物部位"), MarketTrend::Normal);
     }
 
@@ -981,7 +1068,9 @@ mod tests {
             q.days_until_expiry = 2;
         }
 
-        state.dispatch_quest_party(0, 1).expect("Dispatch should succeed");
+        state
+            .dispatch_quest_party(0, 1)
+            .expect("Dispatch should succeed");
         // day=1 -> day=2: dispatched_idは完了撤去、expiring_idは期限切れ撤去、残り6件はdays_until_expiry=1
         state.advance_day();
         assert!(state.quests.iter().all(|q| q.id != dispatched_id));
@@ -993,7 +1082,10 @@ mod tests {
         for _ in 0..4 {
             state.advance_day();
         }
-        assert!(!state.quests.is_empty(), "期限切れ後に新規依頼が補充されるべき");
+        assert!(
+            !state.quests.is_empty(),
+            "期限切れ後に新規依頼が補充されるべき"
+        );
         assert!(
             state.quests.iter().all(|q| q.id >= 100),
             "期限切れの古い依頼が新規依頼と入れ替わっているべき"
@@ -1004,17 +1096,29 @@ mod tests {
     fn test_multiple_simultaneous_quest_completions_safe_by_id() {
         let mut state = GameState::new_default();
         // クルト（ID 5）で第2部隊を作成し、1日クエスト2件へ同時出撃（配列インデックスずれ検証）
-        let p2_id = state.create_party("第二単独班").expect("Should create party 2");
-        state.add_party_member(p2_id, 5).expect("Should add Kurt to party 2");
+        let p2_id = state
+            .create_party("第二単独班")
+            .expect("Should create party 2");
+        state
+            .add_party_member(p2_id, 5)
+            .expect("Should add Kurt to party 2");
 
         let q1_id = state.quests[0].id; // 所要1日
         let q2_id = state.quests[3].id; // 所要1日
         let remaining_before = state.quests.len();
 
         state.dispatch_quest_party(0, 1).expect("Dispatch party 1");
-        state.dispatch_quest_party(3, p2_id).expect("Dispatch party 2");
-        assert_eq!(state.adventurers[0].status, AdventurerStatus::OnQuest { quest_id: q1_id });
-        assert_eq!(state.adventurers[4].status, AdventurerStatus::OnQuest { quest_id: q2_id });
+        state
+            .dispatch_quest_party(3, p2_id)
+            .expect("Dispatch party 2");
+        assert_eq!(
+            state.adventurers[0].status,
+            AdventurerStatus::OnQuest { quest_id: q1_id }
+        );
+        assert_eq!(
+            state.adventurers[4].status,
+            AdventurerStatus::OnQuest { quest_id: q2_id }
+        );
 
         // 1日経過で2件同時に完了撤去されてもインデックスずれせず両方精算・復帰する
         state.advance_day();
@@ -1057,7 +1161,9 @@ mod tests {
     #[test]
     fn test_sell_item_quantity_and_sell_item_all() {
         let mut state = GameState::new_default();
-        state.market_multipliers.insert("魔物部位".to_string(), 1.20);
+        state
+            .market_multipliers
+            .insert("魔物部位".to_string(), 1.20);
 
         let initial_len = state.inventory.len();
         let item = state.inventory[0].clone();

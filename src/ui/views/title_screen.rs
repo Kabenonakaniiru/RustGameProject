@@ -1,4 +1,4 @@
-use crate::core::{SaveSlotInfo, SAVE_SLOT_COUNT};
+use crate::core::{SAVE_SLOT_COUNT, SaveSlotInfo};
 use eframe::egui;
 
 /// タイトル画面から返されるアクション
@@ -47,10 +47,9 @@ pub fn render_title(ui: &mut egui::Ui, has_save_data: bool) -> TitleAction {
         let button_height = 46.0;
 
         // 新規開業ボタン
-        let new_game_btn = egui::Button::new(
-            egui::RichText::new("🆕 新規開業").size(18.0).strong(),
-        )
-        .min_size(egui::vec2(button_width, button_height));
+        let new_game_btn =
+            egui::Button::new(egui::RichText::new("🆕 新規開業").size(18.0).strong())
+                .min_size(egui::vec2(button_width, button_height));
         if ui.add(new_game_btn).clicked() {
             action = TitleAction::NewGame;
         }
@@ -58,10 +57,8 @@ pub fn render_title(ui: &mut egui::Ui, has_save_data: bool) -> TitleAction {
         ui.add_space(12.0);
 
         // 続きからボタン（セーブデータがある場合のみ有効）
-        let load_btn = egui::Button::new(
-            egui::RichText::new("📂 続きから（ロード）").size(18.0),
-        )
-        .min_size(egui::vec2(button_width, button_height));
+        let load_btn = egui::Button::new(egui::RichText::new("📂 続きから（ロード）").size(18.0))
+            .min_size(egui::vec2(button_width, button_height));
         let load_response = ui.add_enabled(has_save_data, load_btn);
         if load_response.clicked() {
             action = TitleAction::LoadGame;
@@ -73,10 +70,8 @@ pub fn render_title(ui: &mut egui::Ui, has_save_data: bool) -> TitleAction {
         ui.add_space(12.0);
 
         // 環境設定ボタン
-        let settings_btn = egui::Button::new(
-            egui::RichText::new("⚙️ 環境設定").size(18.0),
-        )
-        .min_size(egui::vec2(button_width, button_height));
+        let settings_btn = egui::Button::new(egui::RichText::new("⚙️ 環境設定").size(18.0))
+            .min_size(egui::vec2(button_width, button_height));
         if ui.add(settings_btn).clicked() {
             action = TitleAction::OpenSettings;
         }
@@ -280,9 +275,12 @@ fn render_slot_card(
                             );
                             ui.separator();
                             ui.label(
-                                egui::RichText::new(format!("🏅 {}", rank_display_label(&info.guild_rank)))
-                                    .size(12.0)
-                                    .color(egui::Color32::from_rgb(255, 215, 100)),
+                                egui::RichText::new(format!(
+                                    "🏅 {}",
+                                    rank_display_label(&info.guild_rank)
+                                ))
+                                .size(12.0)
+                                .color(egui::Color32::from_rgb(255, 215, 100)),
                             );
                         });
                     });
@@ -294,7 +292,10 @@ fn render_slot_card(
                             ("ロード", egui::Color32::from_rgb(60, 140, 200))
                         };
                         let btn = egui::Button::new(
-                            egui::RichText::new(btn_label).size(13.0).color(btn_color).strong(),
+                            egui::RichText::new(btn_label)
+                                .size(13.0)
+                                .color(btn_color)
+                                .strong(),
                         )
                         .min_size(egui::vec2(90.0, 32.0));
                         if ui.add(btn).clicked() {

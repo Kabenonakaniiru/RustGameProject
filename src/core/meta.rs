@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use super::adventurer::Adventurer;
+use serde::{Deserialize, Serialize};
 
 /// ギルドの殿堂（歴代の功労者・追悼録）
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

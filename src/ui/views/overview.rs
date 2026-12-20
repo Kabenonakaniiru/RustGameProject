@@ -1,6 +1,6 @@
-use crate::core::audit::{AuditResult, MonthlyAudit, AUDIT_PERIOD_DAYS, MAX_CONSECUTIVE_FAILURES};
-use crate::core::guild_rank::PromotionRequirement;
 use crate::core::GameState;
+use crate::core::audit::{AUDIT_PERIOD_DAYS, AuditResult, MAX_CONSECUTIVE_FAILURES, MonthlyAudit};
+use crate::core::guild_rank::PromotionRequirement;
 use eframe::egui;
 
 pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
@@ -86,7 +86,10 @@ fn render_basic_info(ui: &mut egui::Ui, state: &GameState) {
     ui.label(format!("開業拠点: {}", state.location));
     ui.label(format!("ギルドランク: {}", state.guild_rank.display_name()));
     ui.label(format!("ギルド名声: {} pt", state.reputation));
-    ui.label(format!("累計クエスト達成: {} 件", state.total_quests_completed));
+    ui.label(format!(
+        "累計クエスト達成: {} 件",
+        state.total_quests_completed
+    ));
     ui.label(format!(
         "所属冒険者数: {} 名 (編成部隊: {}隊)",
         state.adventurers.len(),
@@ -96,7 +99,10 @@ fn render_basic_info(ui: &mut egui::Ui, state: &GameState) {
         "雇用職員・教官数: {} 名",
         state.staff_list.len() + state.training_dojo.instructors.len()
     ));
-    ui.label(format!("ギルド殿堂・追悼録: {} 名", state.hall_of_fame.len()));
+    ui.label(format!(
+        "ギルド殿堂・追悼録: {} 名",
+        state.hall_of_fame.len()
+    ));
 }
 
 fn render_faction_trust(ui: &mut egui::Ui, state: &GameState) {
@@ -124,7 +130,10 @@ fn render_audit_info(ui: &mut egui::Ui, state: &GameState) {
         state.audit.quests_completed_this_period,
         state.guild_rank.monthly_quest_requirement()
     ));
-    ui.label(format!("予定納付上納金: {} G", state.guild_rank.monthly_tribute()));
+    ui.label(format!(
+        "予定納付上納金: {} G",
+        state.guild_rank.monthly_tribute()
+    ));
 
     if state.audit.consecutive_failures > 0 {
         ui.colored_label(
@@ -137,7 +146,10 @@ fn render_audit_info(ui: &mut egui::Ui, state: &GameState) {
             ),
         );
     } else {
-        ui.colored_label(egui::Color32::from_rgb(100, 220, 100), "連盟認可ステータス: 良好 (問題なし)");
+        ui.colored_label(
+            egui::Color32::from_rgb(100, 220, 100),
+            "連盟認可ステータス: 良好 (問題なし)",
+        );
     }
 
     ui.add_space(6.0);
@@ -153,44 +165,47 @@ const fn audit_result_badge(result: AuditResult) -> (egui::Color32, &'static str
 }
 
 fn render_audit_history(ui: &mut egui::Ui, audit: &MonthlyAudit) {
-    ui.collapsing(format!("📜 直近の監査履歴 ({}件)", audit.history.len()), |ui| {
-        if audit.history.is_empty() {
-            ui.colored_label(
-                egui::Color32::GRAY,
-                format!("まだ監査履歴はありません（初回監査は{AUDIT_PERIOD_DAYS}日目）。"),
-            );
-            return;
-        }
+    ui.collapsing(
+        format!("📜 直近の監査履歴 ({}件)", audit.history.len()),
+        |ui| {
+            if audit.history.is_empty() {
+                ui.colored_label(
+                    egui::Color32::GRAY,
+                    format!("まだ監査履歴はありません（初回監査は{AUDIT_PERIOD_DAYS}日目）。"),
+                );
+                return;
+            }
 
-        egui::Grid::new("audit_history_grid")
-            .striped(true)
-            .spacing([12.0, 4.0])
-            .show(ui, |ui| {
-                ui.strong("監査日");
-                ui.strong("判定");
-                ui.strong("納付額");
-                ui.strong("達成件数");
-                ui.end_row();
-
-                for report in audit.recent_history() {
-                    ui.label(format!("{}日目", report.audit_day));
-
-                    let (color, icon) = audit_result_badge(report.result);
-                    ui.colored_label(color, format!("{icon} {}", report.result.display_name()))
-                        .on_hover_text(&report.message);
-
-                    ui.label(format!(
-                        "{} / {} G",
-                        report.tribute_paid, report.tribute_required
-                    ));
-                    ui.label(format!(
-                        "{} / {} 件",
-                        report.quests_completed, report.quests_required
-                    ));
+            egui::Grid::new("audit_history_grid")
+                .striped(true)
+                .spacing([12.0, 4.0])
+                .show(ui, |ui| {
+                    ui.strong("監査日");
+                    ui.strong("判定");
+                    ui.strong("納付額");
+                    ui.strong("達成件数");
                     ui.end_row();
-                }
-            });
-    });
+
+                    for report in audit.recent_history() {
+                        ui.label(format!("{}日目", report.audit_day));
+
+                        let (color, icon) = audit_result_badge(report.result);
+                        ui.colored_label(color, format!("{icon} {}", report.result.display_name()))
+                            .on_hover_text(&report.message);
+
+                        ui.label(format!(
+                            "{} / {} G",
+                            report.tribute_paid, report.tribute_required
+                        ));
+                        ui.label(format!(
+                            "{} / {} 件",
+                            report.quests_completed, report.quests_required
+                        ));
+                        ui.end_row();
+                    }
+                });
+        },
+    );
 }
 
 const fn requirement_color(met: bool) -> egui::Color32 {
@@ -208,7 +223,10 @@ fn render_promotion_info(ui: &mut egui::Ui, state: &GameState) {
         if let Some(req) = PromotionRequirement::for_rank(next) {
             ui.colored_label(
                 requirement_color(state.reputation >= req.required_reputation),
-                format!("・総合名声: {} / {} pt", state.reputation, req.required_reputation),
+                format!(
+                    "・総合名声: {} / {} pt",
+                    state.reputation, req.required_reputation
+                ),
             );
 
             ui.colored_label(
@@ -221,7 +239,10 @@ fn render_promotion_info(ui: &mut egui::Ui, state: &GameState) {
 
             ui.colored_label(
                 requirement_color(state.day >= req.required_min_days),
-                format!("・運営実績日数: {} / {} 日", state.day, req.required_min_days),
+                format!(
+                    "・運営実績日数: {} / {} 日",
+                    state.day, req.required_min_days
+                ),
             );
 
             for status in req.faction_trust_statuses(&state.faction_trust) {
@@ -232,6 +253,9 @@ fn render_promotion_info(ui: &mut egui::Ui, state: &GameState) {
             }
         }
     } else {
-        ui.colored_label(egui::Color32::from_rgb(255, 215, 0), "🏆 最高峰の Sランク（伝説級）ギルドです！");
+        ui.colored_label(
+            egui::Color32::from_rgb(255, 215, 0),
+            "🏆 最高峰の Sランク（伝説級）ギルドです！",
+        );
     }
 }

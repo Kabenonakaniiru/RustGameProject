@@ -64,20 +64,20 @@ pub enum SkillType {
     MartialArts,   // 体術
 
     // 魔法・神秘系
-    AttackMagic,   // 攻撃魔法（高火力殲滅）
-    HealingMagic,  // 治癒魔法（負傷治療・戦死回避）
-    SupportMagic,  // 支援魔法（バフ・防御障壁）
+    AttackMagic,  // 攻撃魔法（高火力殲滅）
+    HealingMagic, // 治癒魔法（負傷治療・戦死回避）
+    SupportMagic, // 支援魔法（バフ・防御障壁）
 
     // 探索・技術系
-    Scouting,      // 斥候（索敵・危険察知）
-    DisarmTrap,    // 罠解除・解錠
-    Herbalism,     // 薬草採取（採取収量UP）
-    Mining,        // 鉱石採掘
+    Scouting,   // 斥候（索敵・危険察知）
+    DisarmTrap, // 罠解除・解錠
+    Herbalism,  // 薬草採取（採取収量UP）
+    Mining,     // 鉱石採掘
 
     // 指導・統率系
-    Tactics,       // 戦術指揮（大部隊の統率）
-    Cooperation,   // 連携補佐（連携値上昇ボーナス）
-    Mentorship,    // 指導術（教官時の成長率ボーナス）
+    Tactics,     // 戦術指揮（大部隊の統率）
+    Cooperation, // 連携補佐（連携値上昇ボーナス）
+    Mentorship,  // 指導術（教官時の成長率ボーナス）
 }
 
 impl SkillType {
@@ -145,11 +145,11 @@ pub enum DeathCause {
 /// 冒険者の状態
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AdventurerStatus {
-    Standby,                          // 待機中
-    OnQuest { quest_id: u64 },        // クエスト派遣中（Quest.idを参照）
-    Training,                         // 訓練所で指導・特訓中
-    Injured { days_remaining: u32 },  // 負傷療養中
-    Retired,                          // 現役引退（教官雇用可能）
+    Standby,                                // 待機中
+    OnQuest { quest_id: u64 },              // クエスト派遣中（Quest.idを参照）
+    Training,                               // 訓練所で指導・特訓中
+    Injured { days_remaining: u32 },        // 負傷療養中
+    Retired,                                // 現役引退（教官雇用可能）
     Fallen { cause: DeathCause, day: u32 }, // 死亡・永眠
 }
 
@@ -289,9 +289,9 @@ pub fn generate_recruit<R: Rng>(id: u64, reputation: u32, rng: &mut R) -> Advent
     let str_ = stat_base / 4 + rng.gen_range(0..8);
     let def_ = stat_base / 5 + rng.gen_range(0..6);
     let int_ = stat_base / 5 + rng.gen_range(0..6);
-    let agi  = stat_base / 5 + rng.gen_range(0..6);
-    let dex  = stat_base / 5 + rng.gen_range(0..6);
-    let ldr  = rng.gen_range(5..=15);
+    let agi = stat_base / 5 + rng.gen_range(0..6);
+    let dex = stat_base / 5 + rng.gen_range(0..6);
+    let ldr = rng.gen_range(5..=15);
     let stats = Stats::new(hp, str_, def_, int_, agi, dex, ldr);
 
     // スキル（1〜3種、各1〜skill_max_lv）
@@ -351,12 +351,42 @@ static ALL_SKILL_TYPES: &[SkillType] = &[
 /// ランダムな日本風名前を返す（男女混合）
 fn pick_name<R: Rng>(rng: &mut R) -> String {
     static NAMES: &[&str] = &[
-        "レオン", "ミア", "カイン", "シェリー", "ドラン", "フィア",
-        "ゼノン", "ルーシー", "ガルド", "ティア", "ライル", "エルザ",
-        "バルト", "ニア", "クロイス", "マリア", "ジン", "フランカ",
-        "ヴァルク", "アイリ", "ソラン", "レナ", "グレン", "ユナ",
-        "トール", "エスタ", "アイク", "ラナ", "ライガン", "セナ",
-        "デュラン", "アリシア", "ベルク", "タリア", "レヴィン", "コーネリア",
+        "レオン",
+        "ミア",
+        "カイン",
+        "シェリー",
+        "ドラン",
+        "フィア",
+        "ゼノン",
+        "ルーシー",
+        "ガルド",
+        "ティア",
+        "ライル",
+        "エルザ",
+        "バルト",
+        "ニア",
+        "クロイス",
+        "マリア",
+        "ジン",
+        "フランカ",
+        "ヴァルク",
+        "アイリ",
+        "ソラン",
+        "レナ",
+        "グレン",
+        "ユナ",
+        "トール",
+        "エスタ",
+        "アイク",
+        "ラナ",
+        "ライガン",
+        "セナ",
+        "デュラン",
+        "アリシア",
+        "ベルク",
+        "タリア",
+        "レヴィン",
+        "コーネリア",
     ];
     NAMES[rng.gen_range(0..NAMES.len())].to_string()
 }

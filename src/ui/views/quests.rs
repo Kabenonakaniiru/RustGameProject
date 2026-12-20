@@ -1,6 +1,6 @@
+use crate::core::GameState;
 use crate::core::adventurer::Adventurer;
 use crate::core::quest::QuestOutcomeType;
-use crate::core::GameState;
 use eframe::egui;
 
 enum QuestAction {
@@ -355,7 +355,10 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
                 .iter()
                 .filter_map(|&id| state.adventurers.iter().find(|a| a.id == id))
                 .collect();
-            let leader_name = members.first().map_or("なし", |a| a.name.as_str()).to_string();
+            let leader_name = members
+                .first()
+                .map_or("なし", |a| a.name.as_str())
+                .to_string();
             let total_cp: u32 = members.iter().map(|&a| a.total_combat_power()).sum();
             let member_details = members
                 .iter()
@@ -398,9 +401,9 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
             // 派遣操作・ステータス
             ui.horizontal_wrapped(|ui| {
                 if quest.is_dispatched {
-                    let leader_name = quest.assigned_party_id.and_then(|p_id| {
-                        state.get_party_leader(p_id).map(|a| a.name.clone())
-                    });
+                    let leader_name = quest
+                        .assigned_party_id
+                        .and_then(|p_id| state.get_party_leader(p_id).map(|a| a.name.clone()));
 
                     let party_display = match (&quest.assigned_party_name, leader_name) {
                         (Some(name), Some(leader)) => format!("{name} ［代表: {leader}］"),
@@ -412,8 +415,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
                         egui::Color32::from_rgb(255, 180, 50),
                         format!(
                             "⏳ 派遣中 (担当部隊: {}, 残り: {}日)",
-                            party_display,
-                            quest.days_remaining
+                            party_display, quest.days_remaining
                         ),
                     );
                 } else {
@@ -442,11 +444,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
                                     p.member_count - 1
                                 )
                             } else {
-                                format!(
-                                    "『{}』(代表: {}) を派遣",
-                                    p.name,
-                                    p.leader_name
-                                )
+                                format!("『{}』(代表: {}) を派遣", p.name, p.leader_name)
                             };
 
                             let btn = ui.button(btn_label);
@@ -459,7 +457,11 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
                                 ui.separator();
                                 ui.label("所属メンバー構成:");
                                 for (idx, (name, role, cp)) in p.member_details.iter().enumerate() {
-                                    let tag = if idx == 0 { "👑 代表" } else { "　 隊員" };
+                                    let tag = if idx == 0 {
+                                        "👑 代表"
+                                    } else {
+                                        "　 隊員"
+                                    };
                                     ui.label(format!("{tag}: {name} ({role} / 戦力{cp})"));
                                 }
                             });
@@ -483,7 +485,10 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
     // =========================================================================
     for action in actions {
         match action {
-            QuestAction::Dispatch { quest_idx, party_id } => {
+            QuestAction::Dispatch {
+                quest_idx,
+                party_id,
+            } => {
                 let _ = state.dispatch_quest_party(quest_idx, party_id);
             }
             QuestAction::CreateParty(name) => {
@@ -504,4 +509,3 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
         }
     }
 }
-

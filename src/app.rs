@@ -1,8 +1,8 @@
 use crate::core::{self, GameState, SaveSlotInfo};
-use crate::ui::config::{UserSettings, WindowSizePreset, SETTINGS_FILE_PATH};
+use crate::ui::config::{SETTINGS_FILE_PATH, UserSettings, WindowSizePreset};
 use crate::ui::views::setup::{SetupAction, SetupForm};
 use crate::ui::views::title_screen::{SlotSelectAction, TitleAction};
-use crate::ui::{views, Tab};
+use crate::ui::{Tab, views};
 use eframe::egui;
 
 /// アプリケーションの画面フェーズ
@@ -79,7 +79,10 @@ impl GuildApp {
         );
         self.current_slot = slot;
         self.current_tab = Tab::GuildOverview;
-        self.status_message = Some(format!("🏰 ギルド『{}』が開業しました！", self.state.guild_name));
+        self.status_message = Some(format!(
+            "🏰 ギルド『{}』が開業しました！",
+            self.state.guild_name
+        ));
         // 新規開業時に即セーブ
         self.save();
         self.phase = AppPhase::InGame;
@@ -117,7 +120,11 @@ impl GuildApp {
     }
 
     fn save_to_current_slot_in_dir(&mut self, save_dir: &std::path::Path, is_auto: bool) {
-        let slot = if self.current_slot == 0 { 1 } else { self.current_slot };
+        let slot = if self.current_slot == 0 {
+            1
+        } else {
+            self.current_slot
+        };
         match core::save_game_to_slot_in_dir(&self.state, slot, save_dir) {
             Ok(()) => {
                 self.current_slot = slot;
@@ -131,7 +138,11 @@ impl GuildApp {
                 }
             }
             Err(e) => {
-                let prefix = if is_auto { "オートセーブ失敗" } else { "セーブ失敗" };
+                let prefix = if is_auto {
+                    "オートセーブ失敗"
+                } else {
+                    "セーブ失敗"
+                };
                 self.status_message = Some(format!("❌ {prefix}: {e}"));
             }
         }
@@ -167,7 +178,8 @@ impl eframe::App for GuildApp {
                 let [w, h] = closest.size();
                 let zoom = closest.recommended_zoom();
 
-                ui.ctx().send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
+                ui.ctx()
+                    .send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
                 self.settings.window_preset = closest;
                 self.settings.zoom_factor = zoom;
             }
@@ -238,7 +250,11 @@ impl eframe::App for GuildApp {
                     let action = views::setup::render(ui, &mut self.setup_form);
                     match action {
                         SetupAction::Start => {
-                            let slot = if self.current_slot == 0 { 1 } else { self.current_slot };
+                            let slot = if self.current_slot == 0 {
+                                1
+                            } else {
+                                self.current_slot
+                            };
                             self.start_new_game(slot);
                         }
                         SetupAction::Back => {
@@ -291,10 +307,12 @@ impl eframe::App for GuildApp {
                                 self.is_settings_open = true;
                             }
                             crate::ui::components::header::HeaderAction::ZoomIn => {
-                                self.settings.zoom_factor = (self.settings.zoom_factor + 0.1).min(2.0);
+                                self.settings.zoom_factor =
+                                    (self.settings.zoom_factor + 0.1).min(2.0);
                             }
                             crate::ui::components::header::HeaderAction::ZoomOut => {
-                                self.settings.zoom_factor = (self.settings.zoom_factor - 0.1).max(0.7);
+                                self.settings.zoom_factor =
+                                    (self.settings.zoom_factor - 0.1).max(0.7);
                             }
                             crate::ui::components::header::HeaderAction::ResetZoom => {
                                 self.settings.zoom_factor = 1.0;
@@ -430,10 +448,8 @@ mod tests {
     use super::*;
 
     fn create_temp_save_dir(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "rust_game_project_{name}_{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("rust_game_project_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("Failed to create temp save dir");
         dir

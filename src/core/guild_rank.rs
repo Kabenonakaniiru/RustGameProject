@@ -1,10 +1,11 @@
-use std::collections::HashMap;
-use serde::{Deserialize, Serialize};
 use super::quest::ClientFaction;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// ギルドランク（F → E → D → C → B → A → S の7段階）
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[derive(Default)]
+#[derive(
+    Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash, Default,
+)]
 pub enum GuildRank {
     #[default]
     F,
@@ -88,7 +89,6 @@ impl std::fmt::Display for GuildRank {
         write!(f, "{}", self.display_name())
     }
 }
-
 
 /// 昇格に必要な条件
 #[derive(Debug, Clone)]
