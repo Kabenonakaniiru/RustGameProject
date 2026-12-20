@@ -19,13 +19,13 @@ Execute **1 task per session** from `docs/ROADMAP.md` with minimal context overh
 - **Lints**: Respect `Cargo.toml` lints (`unsafe_code = "deny"`, `clippy::pedantic`, `clippy::nursery`, `missing_debug_implementations`).
 
 ## 3. Verify
-Run the verification script:
+After implementation, always run Rust formatting before any tests or other checks. The verification script does this first, then runs tests and Clippy:
 
 ```bash
 ./.agents/skills/roadmap-task/scripts/verify.sh
 ```
 
-It runs `cargo test` and `cargo clippy --all-targets -- -D warnings`. Fix all failures and warnings before finishing.
+It runs `cargo fmt --all`, `cargo test`, then `cargo clippy --all-targets -- -D warnings`. Fix all failures and warnings before finishing.
 
 ## 4. Update Docs & Finish
 1. Check `[x]` on the completed task in [docs/ROADMAP.md](../../../docs/ROADMAP.md).

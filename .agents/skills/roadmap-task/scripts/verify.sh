@@ -7,6 +7,15 @@ trap 'rm -rf "$tmp_dir"' EXIT
 
 test_log="$tmp_dir/cargo-test.log"
 clippy_log="$tmp_dir/cargo-clippy.log"
+format_log="$tmp_dir/cargo-fmt.log"
+
+if ! (cd "$repo_root" && cargo fmt --all) >"$format_log" 2>&1; then
+    printf 'Formatting: FAILED\n'
+    cat "$format_log"
+    exit 1
+fi
+
+printf 'Formatting: passed\n'
 
 if ! (cd "$repo_root" && cargo test --quiet) >"$test_log" 2>&1; then
     printf 'Tests: FAILED\n'
