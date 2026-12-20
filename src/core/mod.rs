@@ -129,6 +129,16 @@ pub fn load_game(path: impl AsRef<Path>) -> Result<GameState, std::io::Error> {
 mod tests {
     use super::*;
 
+    fn deserialize_legacy_save(
+        state: &GameState,
+        update_json: impl FnOnce(&mut serde_json::Value),
+    ) -> GameState {
+        let mut value = serde_json::to_value(state).expect("Should serialize");
+        update_json(&mut value);
+        let legacy_json = serde_json::to_string(&value).expect("Should re-serialize");
+        serde_json::from_str(&legacy_json).expect("Should deserialize legacy save")
+    }
+
     #[test]
     fn test_advance_day_expenses() {
         let mut state = GameState::new_default();
@@ -140,6 +150,15 @@ mod tests {
         assert_eq!(state.day, 2);
         assert_eq!(state.gold, initial_gold - expenses);
         assert_eq!(state.total_expenses, expenses);
+    }
+
+    #[test]
+    fn test_entity_id_allocator_returns_unique_sequential_ids() {
+        let mut state = GameState::new_default();
+
+        assert_eq!(state.alloc_entity_id(), 100);
+        assert_eq!(state.alloc_entity_id(), 101);
+        assert_eq!(state.next_entity_id, 102);
     }
 
     #[test]
@@ -930,12 +949,12 @@ mod tests {
     #[test]
     fn test_market_multipliers_serde_backward_compatibility() {
         let state = GameState::new_default();
-        let mut value = serde_json::to_value(&state).expect("Should serialize");
-        let obj = value.as_object_mut().expect("GameState JSON should be object");
-        obj.remove("market_multipliers");
-
-        let legacy_json = serde_json::to_string(&value).expect("Should re-serialize");
-        let loaded: GameState = serde_json::from_str(&legacy_json).expect("Should deserialize legacy save");
+        let loaded = deserialize_legacy_save(&state, |value| {
+            value
+                .as_object_mut()
+                .expect("GameState JSON should be object")
+                .remove("market_multipliers");
+        });
         assert_eq!(loaded.market_multipliers, inventory::default_market_multipliers());
         assert_eq!(loaded.market_trend("魔物部位"), MarketTrend::Normal);
     }
@@ -945,8 +964,7 @@ mod tests {
         let mut state = GameState::new_default();
         // 掲示板を8件の未受注クエストで満杯にする（自動補充の上限）
         while state.quests.len() < 8 {
-            let new_id = state.next_entity_id;
-            state.next_entity_id += 1;
+            let new_id = state.alloc_entity_id();
             let q = quest::generate_quest(new_id, state.guild_rank, &mut state.rng);
             state.quests.push(q);
         }
@@ -1016,19 +1034,18 @@ mod tests {
     #[test]
     fn test_quest_expiry_serde_backward_compatibility() {
         let state = GameState::new_default();
-        let mut value = serde_json::to_value(&state).expect("Should serialize");
-        let quests = value
-            .get_mut("quests")
-            .and_then(|v| v.as_array_mut())
-            .expect("quests should be array");
-        for q in quests {
-            let obj = q.as_object_mut().expect("quest should be object");
-            obj.remove("days_until_expiry");
-        }
-
-        let legacy_json = serde_json::to_string(&value).expect("Should re-serialize");
-        let loaded: GameState =
-            serde_json::from_str(&legacy_json).expect("Should deserialize legacy save");
+        let loaded = deserialize_legacy_save(&state, |value| {
+            let quests = value
+                .get_mut("quests")
+                .and_then(serde_json::Value::as_array_mut)
+                .expect("quests should be array");
+            for quest in quests {
+                quest
+                    .as_object_mut()
+                    .expect("quest should be object")
+                    .remove("days_until_expiry");
+            }
+        });
         assert!(
             loaded
                 .quests

@@ -11,6 +11,10 @@
   * `.agents/skills/roadmap-task/scripts/verify.sh`: 成功時はテスト結果サマリーとClippyの成否のみを表示し、失敗時は該当コマンドの詳細ログを表示。
   * `.agents/skills/roadmap-task/scripts/next-task.sh`: ロードマップの先頭未完了タスクブロックを抽出。スキル手順と `AGENTS.md` の次タスク案内を更新。
   * `cargo test`: 55件全パス。Clippyゼロ警告。
+* [x] **OPT-2: コア共通処理の集約**:
+  * `src/core/state.rs`: 取引の残高・累計・台帳更新を `record_transaction()` に集約し、クエスト・採用候補のID採番を `alloc_entity_id()` に統一。
+  * `src/core/mod.rs`: レガシーセーブ互換テストのJSON変換処理を共通ヘルパー化。収支・採番ヘルパーのテストを追加。
+  * `cargo test`: 57件全パス。Clippyゼロ警告。
 
 ### 完了
 * [x] **B-1: クエスト戦利品ドロップテーブルの動的化**:

@@ -48,7 +48,7 @@
     - （任意）`AGENTS.md` の記載テスト件数と実テスト件数のズレ警告を追加。
   - **完了条件**: 1コマンドで次タスク抽出および検証サマリー確認ができ、Clippy・テストに問題がないこと。
 
-- [ ] **OPT-2: コア共通化3点セット（`record_transaction` / `alloc_entity_id` / レガシーセーブ互換テストヘルパー）**
+- [x] **OPT-2: コア共通化3点セット（`record_transaction` / `alloc_entity_id` / レガシーセーブ互換テストヘルパー）**
   - **対象**: `src/core/state.rs`, `src/core/mod.rs`
   - **作業内容**:
     - `state.rs` の収支計上（`gold ±=` / `total_* +=` / `ledger.push`）を `record_transaction(kind, amount)` へ集約。

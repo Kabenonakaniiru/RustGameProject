@@ -106,6 +106,30 @@ impl Default for GameState {
 }
 
 impl GameState {
+    fn record_transaction(&mut self, kind: LedgerKind, amount: i64) {
+        match kind {
+            LedgerKind::Commission => {
+                self.gold += amount;
+                self.total_commission += amount;
+            }
+            LedgerKind::SalesRevenue => {
+                self.gold += amount;
+                self.total_sales_revenue += amount;
+            }
+            LedgerKind::Tribute | LedgerKind::DailyExpense => {
+                self.gold -= amount;
+                self.total_expenses += amount;
+            }
+        }
+        self.ledger.push(LedgerEntry::new(self.day, kind, amount));
+    }
+
+    pub(super) const fn alloc_entity_id(&mut self) -> u64 {
+        let id = self.next_entity_id;
+        self.next_entity_id += 1;
+        id
+    }
+
     /// 新規ゲームの初期状態を生成
     pub fn new_default() -> Self {
         let rng = Pcg64::seed_from_u64(42);
@@ -390,9 +414,7 @@ impl GameState {
 
         // 1. 固定費用の支払い
         let expense = self.daily_total_expenses();
-        self.gold -= expense;
-        self.total_expenses += expense;
-        self.ledger.push(LedgerEntry::new(self.day, LedgerKind::DailyExpense, expense));
+        self.record_transaction(LedgerKind::DailyExpense, expense);
 
         self.add_log(format!(
             "【{}日目 ({}年目 {}日)】固定経費計 {}G を支払いました。",
@@ -519,14 +541,8 @@ impl GameState {
             };
 
             // 手数料・名声・信頼度の反映
-            self.gold += resolution.guild_commission;
-            self.total_commission += resolution.guild_commission;
             if resolution.guild_commission > 0 {
-                self.ledger.push(LedgerEntry::new(
-                    self.day,
-                    LedgerKind::Commission,
-                    resolution.guild_commission,
-                ));
+                self.record_transaction(LedgerKind::Commission, resolution.guild_commission);
             }
             self.reputation += resolution.fame_gain;
 
@@ -683,14 +699,8 @@ impl GameState {
         let report = self.audit.execute_audit(self.day, self.guild_rank, self.gold);
 
         // 上納金の控除
-        self.gold -= report.tribute_paid;
-        self.total_expenses += report.tribute_paid;
         if report.tribute_paid > 0 {
-            self.ledger.push(LedgerEntry::new(
-                self.day,
-                LedgerKind::Tribute,
-                report.tribute_paid,
-            ));
+            self.record_transaction(LedgerKind::Tribute, report.tribute_paid);
         }
 
         self.add_log(report.message);
@@ -936,9 +946,7 @@ impl GameState {
         let profit = unit_profit * i64::from(sell_count);
         let item_name = item.name.clone();
 
-        self.gold += revenue;
-        self.total_sales_revenue += revenue;
-        self.ledger.push(LedgerEntry::new(self.day, LedgerKind::SalesRevenue, revenue));
+        self.record_transaction(LedgerKind::SalesRevenue, revenue);
 
         self.inventory[idx].count -= sell_count;
         if self.inventory[idx].count == 0 {
@@ -974,9 +982,7 @@ impl GameState {
         let total_earn = valuation.total_effective_value;
 
         if total_earn > 0 {
-            self.gold += total_earn;
-            self.total_sales_revenue += total_earn;
-            self.ledger.push(LedgerEntry::new(self.day, LedgerKind::SalesRevenue, total_earn));
+            self.record_transaction(LedgerKind::SalesRevenue, total_earn);
             self.inventory.clear();
             self.add_log(format!(
                 "【一括売却】全在庫を市場へ売却し、合計 {total_earn} G（見込損益 {:+} G）を得ました！",
@@ -1014,8 +1020,7 @@ impl GameState {
         let actually_add = count_to_add.min(MAX_AVAILABLE - available_count);
 
         for _ in 0..actually_add {
-            let new_id = self.next_entity_id;
-            self.next_entity_id += 1;
+            let new_id = self.alloc_entity_id();
             let quest = generate_quest(new_id, self.guild_rank, &mut self.rng);
             let title = quest.title.clone();
             self.quests.push(quest);
@@ -1040,8 +1045,7 @@ impl GameState {
             return;
         }
 
-        let new_id = self.next_entity_id;
-        self.next_entity_id += 1;
+        let new_id = self.alloc_entity_id();
         let recruit = generate_recruit(new_id, self.reputation, &mut self.rng);
         let name = recruit.name.clone();
         let rank = recruit.rank.clone();
@@ -1206,5 +1210,36 @@ impl GameState {
             "【道場卒業】{name} が訓練所での修練を修了・退所しました。"
         ));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn record_transaction_updates_balance_totals_and_ledger() {
+        let mut state = GameState::new_default();
+        let initial_gold = state.gold;
+
+        state.record_transaction(LedgerKind::Commission, 10);
+        state.record_transaction(LedgerKind::SalesRevenue, 20);
+        state.record_transaction(LedgerKind::Tribute, 30);
+        state.record_transaction(LedgerKind::DailyExpense, 40);
+
+        assert_eq!(state.gold, initial_gold - 40);
+        assert_eq!(state.total_commission, 10);
+        assert_eq!(state.total_sales_revenue, 20);
+        assert_eq!(state.total_expenses, 70);
+        assert_eq!(state.ledger.len(), 4);
+        assert_eq!(
+            state.ledger.iter().map(|entry| entry.kind).collect::<Vec<_>>(),
+            vec![
+                LedgerKind::Commission,
+                LedgerKind::SalesRevenue,
+                LedgerKind::Tribute,
+                LedgerKind::DailyExpense,
+            ]
+        );
     }
 }
