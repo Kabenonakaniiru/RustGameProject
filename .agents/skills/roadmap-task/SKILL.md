@@ -10,8 +10,7 @@ description: >-
 Execute **1 task per session** from `docs/ROADMAP.md` with minimal context overhead.
 
 ## 1. Select & Scope
-- Read [docs/ROADMAP.md](../../../docs/ROADMAP.md) and pick the topmost unchecked `- [ ]` task (unless the user specifies another ID).
-- Note: `rg` is not installed in this environment; use `grep -rn` to locate symbols before calling `read_file` with line ranges.
+- Run `./.agents/skills/roadmap-task/scripts/next-task.sh` to print the topmost unchecked task block from [docs/ROADMAP.md](../../../docs/ROADMAP.md), unless the user specifies another ID.
 
 ## 2. Implementation Guardrails
 - **Test Baseline**: Keep `GameState::new_default()` deterministic with its fixed starter roster; put dynamic generation in `new_with_profile()`.
@@ -20,7 +19,7 @@ Execute **1 task per session** from `docs/ROADMAP.md` with minimal context overh
 - **Lints**: Respect `Cargo.toml` lints (`unsafe_code = "deny"`, `clippy::pedantic`, `clippy::nursery`, `missing_debug_implementations`).
 
 ## 3. Verify
-Run the verification script in one call:
+Run the verification script:
 
 ```bash
 ./.agents/skills/roadmap-task/scripts/verify.sh

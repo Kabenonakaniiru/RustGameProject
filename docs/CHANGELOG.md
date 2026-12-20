@@ -6,6 +6,12 @@
 
 ## Phase B（2026-12-11〜）
 
+### 開発効率化
+* [x] **OPT-1: 検証・次タスク抽出スクリプト整備**:
+  * `.agents/skills/roadmap-task/scripts/verify.sh`: 成功時はテスト結果サマリーとClippyの成否のみを表示し、失敗時は該当コマンドの詳細ログを表示。
+  * `.agents/skills/roadmap-task/scripts/next-task.sh`: ロードマップの先頭未完了タスクブロックを抽出。スキル手順と `AGENTS.md` の次タスク案内を更新。
+  * `cargo test`: 55件全パス。Clippyゼロ警告。
+
 ### 完了
 * [x] **B-1: クエスト戦利品ドロップテーブルの動的化**:
   * `src/core/quest.rs`: `LootTemplate` およびスキル系統別6種（`MONSTER_PART_LOOT` / `HIDE_AND_PLUME_LOOT` / `ARCANE_LOOT` / `RELIC_LOOT` / `HERB_LOOT` / `ORE_LOOT`）・勢力別3種（`KINGDOM_BONUS_LOOT` / `COMMERCE_BONUS_LOOT` / `CIVILIAN_BONUS_LOOT`）の動的戦利品プールを実装。

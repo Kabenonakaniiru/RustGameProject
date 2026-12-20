@@ -40,7 +40,7 @@
 
 今後の開発速度・コンテキスト効率・保守性を高めるため、以下の順で着手します（`OPT-1` → `OPT-2` の後に機能タスク B-5〜 と組み合わせても可）。
 
-- [ ] **OPT-1: ツール系スクリプト整備（`verify.sh` 出力スリム化 ＋ `next-task.sh` 追加）**
+- [x] **OPT-1: ツール系スクリプト整備（`verify.sh` 出力スリム化 ＋ `next-task.sh` 追加）**
   - **対象**: `.agents/skills/roadmap-task/scripts/verify.sh`, `.agents/skills/roadmap-task/scripts/next-task.sh`, `.agents/skills/roadmap-task/SKILL.md`
   - **作業内容**:
     - `verify.sh` の通常出力をコンパクト化（失敗時は詳細表示、成功時はテスト件数サマリーを表示）。
