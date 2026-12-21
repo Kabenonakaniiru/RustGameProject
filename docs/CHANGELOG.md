@@ -7,6 +7,10 @@
 ## Phase B（2026-12-11〜）
 
 ### 開発効率化
+* [x] **OPT-4: GitHub Actions CI（`rust-toolchain.toml` / `.github/workflows/ci.yml`）整備**:
+  * `rust-toolchain.toml`: Rust 1.100.0・rustfmt・Clippyをプロジェクト全体で固定。
+  * `.github/workflows/ci.yml`: `push` / `pull_request` に応じて整形確認・テスト・Clippyをこの順で実行するCIジョブを追加。
+  * Unit テスト 57件全パス維持・Clippyゼロ警告。
 * [x] **OPT-1: 検証・次タスク抽出スクリプト整備**:
   * `.agents/skills/roadmap-task/scripts/verify.sh`: 成功時はテスト結果サマリーとClippyの成否のみを表示し、失敗時は該当コマンドの詳細ログを表示。
   * `.agents/skills/roadmap-task/scripts/next-task.sh`: ロードマップの先頭未完了タスクブロックを抽出。スキル手順と `AGENTS.md` の次タスク案内を更新。
@@ -17,6 +21,15 @@
   * `cargo test`: 57件全パス。Clippyゼロ警告。
 
 ### 完了
+* [x] **B-6: クエスト実戦による冒険者スキル成長＆ランク昇格**:
+  * `src/core/adventurer.rs`: 未習得スキルへの経験値獲得を実装し、戦闘力・完了クエスト数・最高スキルレベルに基づく `E→D→C→B→A→S` ランク昇格判定を追加。
+  * `src/core/quest.rs`: 難易度と成否に応じた実戦経験値を算出する共通ロジックを実装。
+  * `src/core/state.rs`: クエスト完了時に生還メンバーへ推奨スキル・習得スキル経験値と完了クエスト数を付与し、レベルアップ・ランク昇格をログ記録。
+  * Unit テスト 1件追加（実戦経験値＋ランク進行、計59件全パス）。
+* [x] **B-5: クエスト掲示板の自動更新通知（未確認インジケーター）**:
+  * `src/core/state.rs`: `unconfirmed_new_quests`（`#[serde(default)]`）を追加し、`refill_quests()` の補充件数を通知カウントへ反映、確認時のリセットメソッドを実装。
+  * `src/app.rs` / `src/ui/mod.rs` / `src/ui/views/quests.rs`: クエストタブに未確認件数バッジを表示し、タブ選択時またはクエスト画面の「新着依頼を確認」ボタンでカウントを消灯。
+  * Unit テスト 1件追加（レガシーセーブ互換。補充カウント確認を既存テストへ追加、計58件全パス）。
 * [x] **B-1: クエスト戦利品ドロップテーブルの動的化**:
   * `src/core/quest.rs`: `LootTemplate` およびスキル系統別6種（`MONSTER_PART_LOOT` / `HIDE_AND_PLUME_LOOT` / `ARCANE_LOOT` / `RELIC_LOOT` / `HERB_LOOT` / `ORE_LOOT`）・勢力別3種（`KINGDOM_BONUS_LOOT` / `COMMERCE_BONUS_LOOT` / `CIVILIAN_BONUS_LOOT`）の動的戦利品プールを実装。
   * `generate_quest_loot()` / `Quest::generate_loot()` を新設し、難易度（`F〜S`）・推奨スキル・勢力・成否に応じた素材選定・数量＆単価スケーリング（大成功時は品質ボーナス付き主戦利品＋勢力別秘宝の2種ドロップ）を実装して `Quest::resolve()` に接続。旧 `default_loot_name()` を撤去。

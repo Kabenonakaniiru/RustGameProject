@@ -155,6 +155,25 @@ pub struct Quest {
 }
 
 impl Quest {
+    pub const fn battle_exp_amount(&self, outcome: QuestOutcomeType) -> u32 {
+        let difficulty_base = match self.difficulty {
+            QuestDifficulty::F => 10,
+            QuestDifficulty::E => 15,
+            QuestDifficulty::D => 20,
+            QuestDifficulty::C => 30,
+            QuestDifficulty::B => 45,
+            QuestDifficulty::A => 60,
+            QuestDifficulty::S => 80,
+        };
+        let outcome_multiplier = match outcome {
+            QuestOutcomeType::GreatSuccess => 100,
+            QuestOutcomeType::Success => 75,
+            QuestOutcomeType::Failure => 50,
+            QuestOutcomeType::Catastrophe => 30,
+        };
+        difficulty_base * outcome_multiplier / 100
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: u64,

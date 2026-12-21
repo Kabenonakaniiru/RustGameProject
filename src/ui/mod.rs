@@ -40,4 +40,12 @@ impl Tab {
             Self::TrainingDojo => "🥋 訓練所・道場",
         }
     }
+
+    pub fn label_with_badge(&self, unconfirmed_new_quests: u32) -> String {
+        if *self == Self::QuestsAndDispatch && unconfirmed_new_quests > 0 {
+            format!("{}  [新着 {}]", self.label(), unconfirmed_new_quests)
+        } else {
+            self.label().to_string()
+        }
+    }
 }

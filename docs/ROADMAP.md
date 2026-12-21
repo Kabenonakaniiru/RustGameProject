@@ -56,7 +56,7 @@
     - `src/core/mod.rs` 内のレガシーセーブ互換テスト（`to_value` → 削除 → `from_str`）をヘルパー関数化。
   - **完了条件**: 既存テスト全パス維持、Clippy ゼロ警告。
 
-- [ ] **OPT-4: GitHub Actions CI（`.github/workflows/ci.yml`）の追加**
+- [x] **OPT-4: GitHub Actions CI（`.github/workflows/ci.yml`）の追加**
   - **対象**: `.github/workflows/ci.yml`
   - **作業内容**: Rust toolchain（`rust-toolchain.toml`）を明示し、`push` / `pull_request` 時に `cargo fmt --all -- --check`、`cargo test`、`cargo clippy --all-targets -- -D warnings` をこの順で実行するワークフローを作成する。
   - **背景**: ローカルでRustfmt全体適用が必要になった一方、CIによる整形差分の検出がまだない。整形回帰をレビュー前に検出する。
@@ -97,7 +97,7 @@
     - 既存テスト（`test_quest_dispatch_and_party_resolution` 等）を新仕様に合わせて更新する。
   - **完了条件**: 完了済みクエストが掲示板に残らず、放置した未受注クエストも期限切れで入れ替わって新規補充が止まらない Unit テストがパスすること。
 
-- [ ] **B-5: クエスト掲示板の自動更新通知（未確認インジケーター）**
+- [x] **B-5: クエスト掲示板の自動更新通知（未確認インジケーター）**
   - **対象**: `src/core/state.rs`, `src/app.rs`, `src/ui/mod.rs`, `src/ui/views/quests.rs`
   - **現状の問題**: `refill_quests()` で新規クエストが追加されても、ログ出力のみでクエストタブ上の未確認インジケーターがない。
   - **作業内容**:
@@ -105,7 +105,7 @@
     - 左ナビゲーションのタブ表示およびクエスト画面に未確認バッジを表示する。
   - **完了条件**: 新規クエスト追加時にバッジが点灯し、確認後に消灯すること（カウント増減の Unit テスト付き）。
 
-- [ ] **B-6: クエスト実戦による冒険者スキル成長＆ランク昇格**
+- [x] **B-6: クエスト実戦による冒険者スキル成長＆ランク昇格**
   - **対象**: `src/core/quest.rs`, `src/core/adventurer.rs`, `src/core/state.rs`
   - **現状の問題**: クエストをこなしても冒険者個人のスキル経験値（`gain_skill_exp()`）が増えず、`Adventurer.rank`（`"E"`, `"D"` 等）も初期値のまま変化しない。訓練所に入れない限り個人が一切成長しない。
   - **作業内容**:

@@ -77,6 +77,10 @@ pub struct GameState {
     #[serde(default)]
     pub latest_quest_reports: Vec<QuestReport>,
 
+    // 未確認の新規クエスト件数（掲示板通知用）
+    #[serde(default)]
+    pub unconfirmed_new_quests: u32,
+
     // 冒険者志願者キュー（プレイヤーが採用/見送りを選択する）
     #[serde(default)]
     pub pending_recruits: Vec<Adventurer>,
@@ -108,6 +112,10 @@ impl Default for GameState {
 }
 
 impl GameState {
+    pub const fn acknowledge_new_quests(&mut self) {
+        self.unconfirmed_new_quests = 0;
+    }
+
     fn record_transaction(&mut self, kind: LedgerKind, amount: i64) {
         match kind {
             LedgerKind::Commission => {
@@ -312,6 +320,7 @@ impl GameState {
             ledger: Vec::new(),
             total_quests_completed: 0,
             latest_quest_reports: Vec::new(),
+            unconfirmed_new_quests: 0,
             pending_recruits: Vec::new(),
             next_entity_id: 100,
             audit: MonthlyAudit::new(),
@@ -544,6 +553,7 @@ impl GameState {
         let party_idx = party_id.and_then(|id| self.parties.iter().position(|p| p.id == id));
 
         if let Some(p_idx) = party_idx {
+            let battle_member_ids = self.parties[p_idx].member_ids.clone();
             let resolution = {
                 let party = &mut self.parties[p_idx];
                 party.completed_quests += 1;
@@ -597,7 +607,7 @@ impl GameState {
             // 戦死者の反映
             let mut fallen_names = Vec::new();
             let mut fallen_logs = Vec::new();
-            for adv_id in resolution.fallen_member_ids {
+            for &adv_id in &resolution.fallen_member_ids {
                 if let Some(pos) = self.adventurers.iter().position(|a| a.id == adv_id) {
                     let adv = &mut self.adventurers[pos];
                     fallen_names.push(adv.name.clone());
@@ -626,13 +636,73 @@ impl GameState {
                 self.add_log(log);
             }
 
+            // クエスト成否・難易度に応じた実戦経験値を生還メンバーへ付与
+            let battle_exp = quest.battle_exp_amount(resolution.outcome);
+            let recommended_skill = quest.recommended_skill;
+            let fallen_ids = resolution
+                .fallen_member_ids
+                .iter()
+                .copied()
+                .collect::<std::collections::HashSet<_>>();
+            let mut growth_logs = Vec::new();
+
+            for member_id in battle_member_ids {
+                if fallen_ids.contains(&member_id) {
+                    continue;
+                }
+                if let Some(adv) = self.adventurers.iter_mut().find(|a| a.id == member_id) {
+                    adv.completed_quests = adv.completed_quests.saturating_add(1);
+
+                    let recommended_old_level = adv.skill_level(recommended_skill);
+                    let recommended_leveled = adv.gain_skill_exp(recommended_skill, battle_exp);
+                    if recommended_leveled {
+                        growth_logs.push(format!(
+                            "【スキル成長】{} の『{}』が Lv{} から Lv{} に上昇しました！",
+                            adv.name,
+                            recommended_skill.name(),
+                            recommended_old_level,
+                            adv.skill_level(recommended_skill)
+                        ));
+                    }
+
+                    let used_skill_types = adv
+                        .skills
+                        .iter()
+                        .map(|skill| skill.skill_type)
+                        .filter(|skill_type| *skill_type != recommended_skill)
+                        .collect::<Vec<_>>();
+                    for skill_type in used_skill_types {
+                        let old_level = adv.skill_level(skill_type);
+                        let leveled = adv.gain_skill_exp(skill_type, battle_exp / 3);
+                        if leveled {
+                            growth_logs.push(format!(
+                                "【スキル成長】{} の『{}』が Lv{} から Lv{} に上昇しました！",
+                                adv.name,
+                                skill_type.name(),
+                                old_level,
+                                adv.skill_level(skill_type)
+                            ));
+                        }
+                    }
+
+                    if let Some((old_rank, new_rank)) = adv.update_rank_by_progress() {
+                        growth_logs.push(format!(
+                            "【ランク昇格】{} が {} ランクから {} ランクへ昇格しました！",
+                            adv.name, old_rank, new_rank
+                        ));
+                    }
+                }
+            }
+            for log in growth_logs {
+                self.add_log(log);
+            }
+
             // 無事なメンバーは待機中に復帰
             for &m_id in &self.parties[p_idx].member_ids {
                 if let Some(adv) = self.adventurers.iter_mut().find(|a| a.id == m_id)
                     && matches!(adv.status, AdventurerStatus::OnQuest { quest_id: qid } if qid == quest_id)
                 {
                     adv.status = AdventurerStatus::Standby;
-                    adv.completed_quests += 1;
                 }
             }
 
@@ -1085,6 +1155,7 @@ impl GameState {
             let quest = generate_quest(new_id, self.guild_rank, &mut self.rng);
             let title = quest.title.clone();
             self.quests.push(quest);
+            self.unconfirmed_new_quests = self.unconfirmed_new_quests.saturating_add(1);
             self.add_log(format!(
                 "【新規依頼】新しいクエスト『{title}』が掲示板に追加されました。"
             ));

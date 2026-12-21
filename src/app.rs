@@ -345,9 +345,15 @@ impl eframe::App for GuildApp {
 
                         for &tab in &Tab::ALL {
                             if ui
-                                .selectable_label(self.current_tab == tab, tab.label())
+                                .selectable_label(
+                                    self.current_tab == tab,
+                                    tab.label_with_badge(self.state.unconfirmed_new_quests),
+                                )
                                 .clicked()
                             {
+                                if tab == Tab::QuestsAndDispatch {
+                                    self.state.acknowledge_new_quests();
+                                }
                                 self.current_tab = tab;
                             }
                         }

@@ -234,6 +234,43 @@ mod tests {
         // 報酬手数料により所持金がプラス（経費引き落とし後でも十分補填）
         assert!(state.total_commission > 0);
         assert!(state.reputation > 45); // 名声獲得
+        let allen = &state.adventurers[0];
+        assert_eq!(allen.completed_quests, 1);
+        let sword_skill = allen
+            .skills
+            .iter()
+            .find(|skill| skill.skill_type == adventurer::SkillType::Swordsmanship)
+            .expect("アレンは剣術を習得しているべき");
+        assert!(sword_skill.exp > 0, "クエスト達成で剣術経験値が増えるべき");
+    }
+
+    #[test]
+    fn test_adventurer_rank_progression_by_quest_metrics() {
+        let mut adventurer = adventurer::Adventurer::new(
+            900,
+            "成長テスト",
+            "E",
+            20,
+            80,
+            adventurer::Stats::new(400, 80, 60, 50, 50, 20, 15),
+            vec![adventurer::Skill::new(
+                adventurer::SkillType::Swordsmanship,
+                3,
+            )],
+        );
+
+        adventurer.completed_quests = 2;
+        assert_eq!(
+            adventurer.update_rank_by_progress(),
+            Some(("E".to_string(), "D".to_string()))
+        );
+
+        adventurer.completed_quests = 5;
+        adventurer.gain_skill_exp(adventurer::SkillType::Swordsmanship, 400);
+        assert_eq!(
+            adventurer.update_rank_by_progress(),
+            Some(("D".to_string(), "C".to_string()))
+        );
     }
 
     #[test]
@@ -376,6 +413,28 @@ mod tests {
         // day=10 → 10 % 5 == 0 で補充が実行される
         state.advance_day();
         assert!(!state.quests.is_empty(), "クエストが補充されるべき");
+        assert_eq!(
+            state.unconfirmed_new_quests,
+            state.quests.len() as u32,
+            "補充件数ぶん未確認カウントが増加するべき"
+        );
+        state.acknowledge_new_quests();
+        assert_eq!(
+            state.unconfirmed_new_quests, 0,
+            "確認後は未確認が0になるべき"
+        );
+    }
+
+    #[test]
+    fn test_unconfirmed_new_quests_serde_backward_compatibility() {
+        let state = GameState::new_default();
+        let loaded = deserialize_legacy_save(&state, |value| {
+            value
+                .as_object_mut()
+                .expect("GameState JSON should be object")
+                .remove("unconfirmed_new_quests");
+        });
+        assert_eq!(loaded.unconfirmed_new_quests, 0);
     }
 
     #[test]

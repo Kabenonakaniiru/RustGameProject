@@ -10,6 +10,7 @@ enum QuestAction {
     AddPartyMember { party_id: u64, adv_id: u64 },
     RemovePartyMember { party_id: u64, adv_id: u64 },
     ClearReports,
+    ClearNewQuests,
 }
 
 struct AvailablePartyDisplay {
@@ -29,6 +30,19 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
     ui.separator();
     ui.label("部隊（最大10名）を自由に編成・指揮し、各勢力からの依頼へ派遣します。");
     ui.add_space(6.0);
+
+    if state.unconfirmed_new_quests > 0 {
+        ui.horizontal(|ui| {
+            ui.colored_label(
+                egui::Color32::from_rgb(255, 215, 0),
+                format!("🔔 未確認の新規依頼: {}件", state.unconfirmed_new_quests),
+            );
+            if ui.button("新着依頼を確認").clicked() {
+                actions.push(QuestAction::ClearNewQuests);
+            }
+        });
+        ui.add_space(4.0);
+    }
 
     // =========================================================================
     // 1. 直近のクエスト成果報告（新着リザルト）
@@ -505,6 +519,9 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
             }
             QuestAction::ClearReports => {
                 state.clear_quest_reports();
+            }
+            QuestAction::ClearNewQuests => {
+                state.acknowledge_new_quests();
             }
         }
     }

@@ -223,8 +223,53 @@ impl Adventurer {
         if let Some(skill) = self.skills.iter_mut().find(|s| s.skill_type == skill_type) {
             skill.add_exp(amount)
         } else {
-            self.skills.push(Skill::new(skill_type, 1));
-            false
+            let mut skill = Skill::new(skill_type, 1);
+            let leveled = skill.add_exp(amount);
+            self.skills.push(skill);
+            leveled
+        }
+    }
+
+    /// クエスト完度・スキル・戦闘力に基づく個人ランク昇格判定
+    pub fn update_rank_by_progress(&mut self) -> Option<(String, String)> {
+        let old_rank = self.rank.clone();
+        let max_skill_level = self
+            .skills
+            .iter()
+            .map(|skill| skill.level)
+            .max()
+            .unwrap_or(0);
+        let combat_power = self.total_combat_power();
+
+        let next_rank =
+            if self.completed_quests >= 35 && combat_power >= 850 && max_skill_level >= 8 {
+                "S"
+            } else if self.completed_quests >= 20 && combat_power >= 650 && max_skill_level >= 7 {
+                "A"
+            } else if self.completed_quests >= 10 && combat_power >= 450 && max_skill_level >= 6 {
+                "B"
+            } else if self.completed_quests >= 5 && combat_power >= 300 && max_skill_level >= 4 {
+                "C"
+            } else if self.completed_quests >= 2 && combat_power >= 180 && max_skill_level >= 3 {
+                "D"
+            } else {
+                "E"
+            };
+
+        let rank_weight = |rank: &str| match rank {
+            "S" => 5,
+            "A" => 4,
+            "B" => 3,
+            "C" => 2,
+            "D" => 1,
+            _ => 0,
+        };
+
+        if rank_weight(next_rank) > rank_weight(&self.rank) {
+            self.rank = next_rank.to_string();
+            Some((old_rank, next_rank.to_string()))
+        } else {
+            None
         }
     }
 
