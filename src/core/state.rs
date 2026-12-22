@@ -28,6 +28,77 @@ use super::training::TrainingDojo;
 
 pub const DAYS_PER_YEAR: u32 = 365;
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FacilityLevels {
+    #[serde(default = "default_facility_level")]
+    pub headquarters: u32,
+    #[serde(default = "default_facility_level")]
+    pub training_dojo: u32,
+    #[serde(default = "default_facility_level")]
+    pub warehouse: u32,
+}
+
+const fn default_facility_level() -> u32 {
+    1
+}
+
+impl Default for FacilityLevels {
+    fn default() -> Self {
+        Self {
+            headquarters: 1,
+            training_dojo: 1,
+            warehouse: 1,
+        }
+    }
+}
+
+impl FacilityLevels {
+    pub const MAX_LEVEL: u32 = 5;
+
+    #[must_use]
+    pub fn upgrade_cost(self, facility: FacilityType) -> i64 {
+        let level = match facility {
+            FacilityType::Headquarters => self.headquarters,
+            FacilityType::TrainingDojo => self.training_dojo,
+            FacilityType::Warehouse => self.warehouse,
+        };
+        if level >= Self::MAX_LEVEL {
+            0
+        } else {
+            500 * i64::from(level) + 500
+        }
+    }
+
+    pub const fn daily_cost(self) -> i64 {
+        (self.headquarters.saturating_sub(1) * 8
+            + self.training_dojo.saturating_sub(1) * 6
+            + self.warehouse.saturating_sub(1) * 5) as i64
+    }
+
+    pub const fn party_limit(self) -> usize {
+        (8 + self.headquarters.saturating_sub(1) * 2) as usize
+    }
+
+    pub const fn party_member_limit(self) -> usize {
+        (10 + self.headquarters.saturating_sub(1) * 2) as usize
+    }
+
+    pub const fn trainee_limit(self) -> usize {
+        (6 + self.training_dojo.saturating_sub(1) * 2) as usize
+    }
+
+    pub const fn warehouse_capacity(self) -> usize {
+        (40 + self.warehouse.saturating_sub(1) * 20) as usize
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FacilityType {
+    Headquarters,
+    TrainingDojo,
+    Warehouse,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LocationProfile {
     pub initial_gold: i64,
@@ -196,6 +267,8 @@ pub struct GameState {
     pub staff_list: Vec<Staff>,
     #[serde(default)]
     pub pending_staff_candidates: Vec<Staff>,
+    #[serde(default)]
+    pub facility_levels: FacilityLevels,
     pub training_dojo: TrainingDojo,
     pub hall_of_fame: Vec<HallOfFameAdventurer>,
 
@@ -455,6 +528,7 @@ impl GameState {
                 Staff::new("オリバー", "倉庫番・鑑定士", 42),
                 Staff::new("ニナ", "事務・会計係", 36),
             ],
+            facility_levels: FacilityLevels::default(),
             training_dojo: TrainingDojo::new(),
             hall_of_fame: Vec::new(),
             total_sales_revenue: 0,
@@ -561,6 +635,57 @@ impl GameState {
             .count() as u32
     }
 
+    pub const fn party_limit(&self) -> usize {
+        self.facility_levels.party_limit()
+    }
+
+    pub const fn party_member_limit(&self) -> usize {
+        self.facility_levels.party_member_limit()
+    }
+
+    pub const fn trainee_limit(&self) -> usize {
+        self.facility_levels.trainee_limit()
+    }
+
+    pub const fn warehouse_capacity(&self) -> usize {
+        self.facility_levels.warehouse_capacity()
+    }
+
+    pub fn facility_upgrade_cost(&self, facility: FacilityType) -> i64 {
+        self.facility_levels.upgrade_cost(facility)
+    }
+
+    pub fn upgrade_facility(&mut self, facility: FacilityType) -> Result<i64, &'static str> {
+        let level = match facility {
+            FacilityType::Headquarters => self.facility_levels.headquarters,
+            FacilityType::TrainingDojo => self.facility_levels.training_dojo,
+            FacilityType::Warehouse => self.facility_levels.warehouse,
+        };
+        if level >= FacilityLevels::MAX_LEVEL {
+            return Err("施設は最大レベルです");
+        }
+        let cost = self.facility_levels.upgrade_cost(facility);
+        if self.gold < cost {
+            return Err("拡張費用が不足しています");
+        }
+        self.record_transaction(LedgerKind::DailyExpense, cost);
+        match facility {
+            FacilityType::Headquarters => self.facility_levels.headquarters += 1,
+            FacilityType::TrainingDojo => self.facility_levels.training_dojo += 1,
+            FacilityType::Warehouse => self.facility_levels.warehouse += 1,
+        }
+        let name = match facility {
+            FacilityType::Headquarters => "本拠点",
+            FacilityType::TrainingDojo => "訓練所",
+            FacilityType::Warehouse => "倉庫",
+        };
+        self.training_dojo.max_trainees = self.trainee_limit();
+        self.add_log(format!(
+            "【施設拡張】{name} をレベルアップし、拡張費 {cost}G を支払いました。",
+        ));
+        Ok(cost)
+    }
+
     /// 採用候補を現在のシードから再生成する。
     pub fn refresh_staff_candidates(&mut self) {
         self.pending_staff_candidates = generate_staff_candidates(&mut self.rng);
@@ -632,6 +757,7 @@ impl GameState {
     fn staff_expense_reduction(&self) -> i64 {
         let base_expenses = self.daily_tax
             + self.daily_utility
+            + self.facility_levels.daily_cost()
             + self.daily_staff_salary()
             + self.training_dojo.daily_salary_total();
         let rate = f64::from(self.staff_role_count(StaffRole::Accountant)) * 0.05;
@@ -642,6 +768,7 @@ impl GameState {
     pub fn daily_total_expenses(&self) -> i64 {
         let base_expenses = self.daily_tax
             + self.daily_utility
+            + self.facility_levels.daily_cost()
             + self.daily_staff_salary()
             + self.training_dojo.daily_salary_total();
         (base_expenses - self.staff_expense_reduction()).max(0)
@@ -1100,8 +1227,9 @@ impl GameState {
         if trimmed.is_empty() {
             return Err("部隊名を入力してください");
         }
-        if self.parties.len() >= 8 {
-            return Err("部隊数が上限（8部隊）に達しています");
+        let party_limit = self.party_limit();
+        if self.parties.len() >= party_limit {
+            return Err("部隊数が施設の上限に達しています");
         }
 
         let new_id = self.parties.iter().map(|p| p.id).max().unwrap_or(0) + 1;
@@ -1165,12 +1293,16 @@ impl GameState {
         }
 
         // 対象パーティの確認と追加
+        let member_limit = self.party_member_limit();
         let party = self
             .parties
             .iter_mut()
             .find(|p| p.id == party_id)
             .ok_or("部隊が見つかりません")?;
 
+        if party.member_ids.len() >= member_limit {
+            return Err("部隊の最大人数に達しています");
+        }
         party.add_member(adventurer_id)?;
         let party_name = party.name.clone();
 

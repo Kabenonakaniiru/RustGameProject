@@ -119,6 +119,15 @@ impl Skill {
         }
     }
 
+    #[must_use]
+    pub const fn exp_for_next_level(&self) -> u32 {
+        if self.level >= 10 {
+            0
+        } else {
+            self.level * 100
+        }
+    }
+
     /// 経験値加算とレベルアップ判定（Lv10上限）
     pub const fn add_exp(&mut self, amount: u32) -> bool {
         if self.level >= 10 {

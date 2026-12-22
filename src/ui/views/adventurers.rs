@@ -166,6 +166,61 @@ fn render_inner(ui: &mut egui::Ui, state: &mut GameState) {
                     }
                 });
 
+                ui.add_space(12.0);
+                ui.heading("📖 冒険者詳細");
+                for adventurer in &state.adventurers {
+                    if matches!(adventurer.status, AdventurerStatus::Fallen { .. }) {
+                        continue;
+                    }
+                    ui.collapsing(
+                        format!(
+                            "{}（{}・{}歳）",
+                            adventurer.name, adventurer.rank, adventurer.age
+                        ),
+                        |ui| {
+                            ui.label(format!(
+                                "HP {}/{}・STR {}・DEF {}・INT {}・AGI {}・DEX {}・LDR {}",
+                                adventurer.stats.hp,
+                                adventurer.stats.max_hp,
+                                adventurer.stats.strength,
+                                adventurer.stats.defense,
+                                adventurer.stats.intelligence,
+                                adventurer.stats.agility,
+                                adventurer.stats.dexterity,
+                                adventurer.stats.leadership,
+                            ));
+                            ui.label(format!(
+                                "完了クエスト: {} 件・状態: {}・寿命目安: {}歳",
+                                adventurer.completed_quests,
+                                adventurer.status.display_name(),
+                                adventurer.natural_lifespan,
+                            ));
+                            if adventurer.skills.is_empty() {
+                                ui.small("習得スキルはありません。");
+                            } else {
+                                egui::Grid::new(format!("skills_{}", adventurer.id))
+                                    .striped(true)
+                                    .show(ui, |ui| {
+                                        ui.strong("スキル");
+                                        ui.strong("Lv");
+                                        ui.strong("経験値");
+                                        ui.end_row();
+                                        for skill in &adventurer.skills {
+                                            ui.label(skill.skill_type.name());
+                                            ui.label(skill.level.to_string());
+                                            ui.label(format!(
+                                                "{}/{}",
+                                                skill.exp,
+                                                skill.exp_for_next_level()
+                                            ));
+                                            ui.end_row();
+                                        }
+                                    });
+                            }
+                        },
+                    );
+                }
+
                 ui.end_row();
             }
         });

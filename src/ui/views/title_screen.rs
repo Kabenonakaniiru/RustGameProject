@@ -1,4 +1,4 @@
-use crate::core::{SAVE_SLOT_COUNT, SaveSlotInfo};
+use crate::core::{SAVE_SLOT_COUNT, SaveSlotInfo, SaveSlotStatus};
 use eframe::egui;
 
 /// タイトル画面から返されるアクション
@@ -16,6 +16,7 @@ pub enum SlotSelectAction {
     None,
     SelectSlot(usize), // スロット番号 (1〜5)
     Back,
+    DeleteCorrupted(usize),
 }
 
 /// タイトル画面を描画し、選択されたアクションを返す
@@ -171,9 +172,11 @@ fn render_slot_select_inner(
             for slot_num in 1..=SAVE_SLOT_COUNT {
                 let existing = slots.iter().find(|s| s.slot == slot_num);
                 let is_occupied = existing.is_some();
+                let is_corrupted =
+                    existing.is_some_and(|slot| slot.status == SaveSlotStatus::Corrupted);
 
                 // ロード画面では空スロットはスキップ
-                if !is_new_game && !is_occupied {
+                if !is_new_game && (!is_occupied || is_corrupted) {
                     continue;
                 }
 
@@ -249,6 +252,16 @@ fn render_slot_card(
                 if let Some(info) = existing {
                     // 使用済みスロット
                     ui.vertical(|ui| {
+                        if info.status == SaveSlotStatus::Corrupted {
+                            ui.colored_label(
+                                egui::Color32::from_rgb(255, 100, 100),
+                                "⚠ 破損・読込不能のセーブデータ",
+                            );
+                            if ui.small_button("破損スロットを削除").clicked() {
+                                action = SlotSelectAction::DeleteCorrupted(slot_num);
+                            }
+                            return;
+                        }
                         ui.label(
                             egui::RichText::new(format!("🏰 {}", info.guild_name))
                                 .size(15.0)

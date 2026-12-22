@@ -241,6 +241,13 @@ impl eframe::App for GuildApp {
                         SlotSelectAction::Back => {
                             self.phase = AppPhase::TitleScreen;
                         }
+                        SlotSelectAction::DeleteCorrupted(slot) => {
+                            if let Err(error) = core::delete_save_slot(slot) {
+                                self.status_message =
+                                    Some(format!("破損スロット削除失敗: {error}"));
+                            }
+                            self.refresh_save_slots();
+                        }
                         SlotSelectAction::None => {}
                     }
                 });
@@ -273,6 +280,13 @@ impl eframe::App for GuildApp {
                         }
                         SlotSelectAction::Back => {
                             self.phase = AppPhase::TitleScreen;
+                        }
+                        SlotSelectAction::DeleteCorrupted(slot) => {
+                            if let Err(error) = core::delete_save_slot(slot) {
+                                self.status_message =
+                                    Some(format!("破損スロット削除失敗: {error}"));
+                            }
+                            self.refresh_save_slots();
                         }
                         SlotSelectAction::None => {}
                     }
@@ -392,6 +406,12 @@ impl eframe::App for GuildApp {
 
                 // 4. セントラルパネル（選択中タブの詳細画面、縦横スクロール追従）
                 egui::CentralPanel::default().show(ui, |ui| {
+                    if self.state.game_over || self.state.game_cleared {
+                        if views::overview::render_result(ui, &self.state) {
+                            self.phase = AppPhase::TitleScreen;
+                        }
+                        return;
+                    }
                     egui::ScrollArea::both().show(ui, |ui| match self.current_tab {
                         Tab::GuildOverview => {
                             views::overview::render(ui, &mut self.state);

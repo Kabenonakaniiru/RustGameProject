@@ -6,6 +6,13 @@
 
 ## Phase D / C（2026-12-22）
 
+* [x] **C-3〜C-4 / E-1 / E-5 / E-2: 施設拡張・決着導線・安全保存・詳細表示**:
+  * `src/core/state.rs`: 本拠点・訓練所・倉庫の施設レベル、拡張費、維持費、部隊・訓練生上限を実装。
+  * `src/ui/views/staff.rs`: 採用・解雇に加えて施設レベルと拡張ボタンを表示。
+  * `src/app.rs` / `src/ui/views/overview.rs`: クリア・ゲームオーバー時のリザルトパネルとタイトル復帰導線を追加し、1年規模の経済進行テストを追加。
+  * `src/core/mod.rs`: セーブを一時ファイル経由で置換保存し、破損スロットを検出・削除可能なスロット状態を追加。
+  * `src/ui/views/adventurers.rs` / `src/core/adventurer.rs`: 冒険者詳細に7能力値、完了クエスト、スキルLv・経験値を表示。
+  * Unit テスト 68件全パス・Clippyゼロ警告維持。
 * [x] **C-2: 職員採用候補・雇用／解雇・給与統一**:
   * `src/core/finance.rs`: 職員候補生成を追加し、決定論的RNGで候補名・役職・日給を生成。
   * `src/core/state.rs`: `pending_staff_candidates`（レガシー互換付き）、`refresh_staff_candidates()`、`hire_staff()`、`dismiss_staff()` を実装し、雇用・解雇・10日ごとの候補更新を日誌と人件費へ接続。

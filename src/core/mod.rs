@@ -24,11 +24,11 @@ pub use party::{MAX_PARTY_MEMBERS, Party};
 pub use quest::{
     ClientFaction, Quest, QuestDifficulty, QuestOutcomeType, QuestReport, QuestResolution,
 };
-pub use state::{GameState, LocationProfile};
+pub use state::{FacilityLevels, FacilityType, GameState, LocationProfile};
 pub use training::{Instructor, TrainingDojo};
 
 use std::fs::File;
-use std::io::{BufReader, BufWriter};
+use std::io::BufReader;
 use std::path::Path;
 
 /// セーブスロットの定数
@@ -45,6 +45,14 @@ pub struct SaveSlotInfo {
     pub location: String,
     pub day: u32,
     pub guild_rank: String,
+    pub status: SaveSlotStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SaveSlotStatus {
+    Empty,
+    Valid,
+    Corrupted,
 }
 
 /// 指定ディレクトリ内のスロットファイルパスを返す
@@ -65,8 +73,11 @@ pub fn list_save_slots() -> Vec<SaveSlotInfo> {
     let mut slots = Vec::new();
     for slot in 1..=SAVE_SLOT_COUNT {
         let path = slot_file_path(slot);
-        if let Ok(state) = load_game(&path) {
-            slots.push(SaveSlotInfo {
+        if !Path::new(&path).exists() {
+            continue;
+        }
+        match load_game(&path) {
+            Ok(state) => slots.push(SaveSlotInfo {
                 slot,
                 file_path: path,
                 guild_name: state.guild_name.clone(),
@@ -74,7 +85,18 @@ pub fn list_save_slots() -> Vec<SaveSlotInfo> {
                 location: state.location.clone(),
                 day: state.day,
                 guild_rank: format!("{:?}", state.guild_rank),
-            });
+                status: SaveSlotStatus::Valid,
+            }),
+            Err(_) => slots.push(SaveSlotInfo {
+                slot,
+                file_path: path,
+                guild_name: "不明".to_string(),
+                master_name: "不明".to_string(),
+                location: "不明".to_string(),
+                day: 0,
+                guild_rank: "不明".to_string(),
+                status: SaveSlotStatus::Corrupted,
+            }),
         }
     }
     slots
@@ -114,9 +136,18 @@ pub fn delete_save_slot(slot: usize) -> Result<(), std::io::Error> {
 
 /// ゲーム状態を指定パスに JSON として保存
 pub fn save_game(state: &GameState, path: impl AsRef<Path>) -> Result<(), std::io::Error> {
-    let file = File::create(path)?;
-    let writer = BufWriter::new(file);
-    serde_json::to_writer_pretty(writer, state).map_err(std::io::Error::other)?;
+    let path = path.as_ref();
+    let json = serde_json::to_vec_pretty(state).map_err(std::io::Error::other)?;
+    let temp_path = path.with_extension(format!(
+        "{}.tmp",
+        path.extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or("json")
+    ));
+    std::fs::write(&temp_path, json)?;
+    let temp_file = File::open(&temp_path)?;
+    temp_file.sync_all()?;
+    std::fs::rename(&temp_path, path)?;
     Ok(())
 }
 

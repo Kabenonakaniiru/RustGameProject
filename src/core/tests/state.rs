@@ -255,3 +255,86 @@ fn test_pending_staff_candidates_serde_backward_compatibility() {
     });
     assert!(loaded.pending_staff_candidates.is_empty());
 }
+
+#[test]
+fn test_facility_upgrade_expands_limits_and_daily_cost() {
+    let mut state = GameState::new_default();
+    assert_eq!(state.party_limit(), 8);
+    assert_eq!(state.trainee_limit(), 6);
+    assert_eq!(state.facility_levels.daily_cost(), 0);
+
+    state.gold = 2000;
+    let cost = state
+        .upgrade_facility(FacilityType::TrainingDojo)
+        .expect("拡張できる");
+    assert_eq!(cost, 1000);
+    assert_eq!(state.trainee_limit(), 8);
+    assert_eq!(state.training_dojo.max_trainees, 8);
+    assert_eq!(state.facility_levels.daily_cost(), 6);
+    assert_eq!(state.gold, 1000);
+
+    let hq_cost = state
+        .upgrade_facility(FacilityType::Headquarters)
+        .expect("拡張できる");
+    assert_eq!(hq_cost, 1000);
+    assert_eq!(state.party_limit(), 10);
+    assert_eq!(state.party_member_limit(), 12);
+}
+
+#[test]
+fn test_facility_levels_serde_backward_compatibility() {
+    let state = GameState::new_default();
+    let loaded = deserialize_legacy_save(&state, |value| {
+        value
+            .as_object_mut()
+            .expect("GameState JSON should be object")
+            .remove("facility_levels");
+    });
+    assert_eq!(loaded.facility_levels, FacilityLevels::default());
+}
+
+#[test]
+fn test_long_term_economic_progression_simulation() {
+    let mut state = GameState::new_default();
+    state.gold = 100_000;
+    state.reputation = 100;
+    for faction in ClientFaction::ALL {
+        state.faction_trust.insert(faction, 50);
+    }
+
+    for day in 1..=365 {
+        state.day = day;
+        if day.is_multiple_of(30) {
+            state.reputation = state.reputation.saturating_add(20);
+        }
+        state.total_quests_completed = state.total_quests_completed.saturating_add(1);
+        state.audit.record_quest_completion();
+        state.advance_day();
+        assert!(!state.game_over);
+    }
+
+    assert!(state.day >= 365);
+    assert!(state.gold > 0);
+    assert!(state.total_quests_completed >= 365);
+    state.check_promotion();
+    assert_ne!(state.guild_rank, GuildRank::F);
+}
+
+#[test]
+fn test_atomic_save_roundtrip_and_corrupt_slot_detection() {
+    let temp_dir = std::env::temp_dir();
+    let save_path = temp_dir.join("test_atomic_save_slot.json");
+    let mut state = GameState::new_default();
+    state.gold = 12345;
+    save_game(&state, &save_path).expect("初回保存に成功する");
+
+    state.gold = 54321;
+    save_game(&state, &save_path).expect("上書き保存に成功する");
+    let loaded = load_game(&save_path).expect("上書き保存を読込できる");
+    assert_eq!(loaded.gold, 54321);
+    assert!(!save_path.with_extension("json.tmp").exists());
+
+    std::fs::write(&save_path, "{ broken json").expect("破損データを作成できる");
+    assert!(load_game(&save_path).is_err());
+    let _ = std::fs::remove_file(save_path);
+}

@@ -3,6 +3,37 @@ use crate::core::audit::{AUDIT_PERIOD_DAYS, AuditResult, MAX_CONSECUTIVE_FAILURE
 use crate::core::guild_rank::PromotionRequirement;
 use eframe::egui;
 
+pub fn render_result(ui: &mut egui::Ui, state: &GameState) -> bool {
+    if !state.game_over && !state.game_cleared {
+        return false;
+    }
+    ui.vertical_centered(|ui| {
+        ui.add_space(30.0);
+        if state.game_cleared {
+            ui.heading("🏆 ギルド・ストーリークリア");
+        } else {
+            ui.heading("💀 ギルド経営終了");
+        }
+        ui.add_space(12.0);
+        ui.group(|ui| {
+            ui.label(format!("ギルド名称: {}", state.guild_name));
+            ui.label(format!("ギルドマスター: {}", state.master_name));
+            ui.label(format!("経過日数: {} 日", state.day));
+            ui.label(format!("達成クエスト: {} 件", state.total_quests_completed));
+            ui.label(format!("最終ランク: {}", state.guild_rank.display_name()));
+            ui.label(format!(
+                "総収入: {} G",
+                state.total_commission + state.total_sales_revenue
+            ));
+            ui.label(format!("総支出: {} G", state.total_expenses));
+            ui.label(format!("手元資金: {} G", state.gold));
+            ui.label(format!("殿堂記録: {} 名", state.hall_of_fame.len()));
+        });
+    });
+    ui.vertical_centered(|ui| ui.button("🏠 タイトルへ戻る").clicked())
+        .inner
+}
+
 pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
     ui.heading("🏛 ギルド基本情報・執務室");
     ui.separator();

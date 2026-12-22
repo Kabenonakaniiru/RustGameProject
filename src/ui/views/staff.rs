@@ -1,4 +1,4 @@
-use crate::core::GameState;
+use crate::core::{FacilityType, GameState};
 use eframe::egui;
 
 enum StaffAction {
@@ -6,6 +6,7 @@ enum StaffAction {
     Hire(usize),
     Dismiss(usize),
     RefreshCandidates,
+    Upgrade(FacilityType),
 }
 
 pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
@@ -25,6 +26,54 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
             ui.label("ギルド本部 光熱費・水道代:");
             ui.strong(format!("{} G / 日", state.daily_utility));
         });
+    });
+
+    ui.add_space(8.0);
+    ui.group(|ui| {
+        ui.heading("🏗 施設拡張");
+        for (label, facility, level, detail) in [
+            (
+                "本拠点",
+                FacilityType::Headquarters,
+                state.facility_levels.headquarters,
+                format!(
+                    "部隊上限 {}・部隊人数上限 {}",
+                    state.party_limit(),
+                    state.party_member_limit()
+                ),
+            ),
+            (
+                "訓練所",
+                FacilityType::TrainingDojo,
+                state.facility_levels.training_dojo,
+                format!("訓練生受入枠 {}", state.trainee_limit()),
+            ),
+            (
+                "倉庫",
+                FacilityType::Warehouse,
+                state.facility_levels.warehouse,
+                format!("在庫枠 {}", state.warehouse_capacity()),
+            ),
+        ] {
+            ui.horizontal(|ui| {
+                ui.label(format!("{label} Lv.{level}"));
+                ui.label(detail);
+                let cost = state.facility_upgrade_cost(facility);
+                if level >= 5 {
+                    ui.label("最大レベル");
+                } else if ui
+                    .button(format!("拡張（{cost} G）"))
+                    .on_disabled_hover_text("所持金または最大レベルを確認してください")
+                    .clicked()
+                {
+                    action = StaffAction::Upgrade(facility);
+                }
+            });
+        }
+        ui.label(format!(
+            "施設維持費加算: {} G / 日",
+            state.facility_levels.daily_cost()
+        ));
     });
 
     ui.add_space(8.0);
@@ -101,6 +150,11 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
             }
         }
         StaffAction::RefreshCandidates => state.refresh_staff_candidates(),
+        StaffAction::Upgrade(facility) => {
+            if let Err(error) = state.upgrade_facility(facility) {
+                state.add_log(format!("【エラー】施設拡張失敗: {error}"));
+            }
+        }
         StaffAction::None => {}
     }
 }
