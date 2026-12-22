@@ -153,7 +153,7 @@ fn render_inner(ui: &mut egui::Ui, state: &mut GameState) {
                                 .on_hover_text(format!(
                                     "{}を訓練所の教官として雇用します（日給 {}G）",
                                     adv_name,
-                                    suggested_salary(adv_age)
+                                    crate::core::training::suggested_instructor_salary(adv_age)
                                 ))
                                 .clicked()
                             {
@@ -393,11 +393,4 @@ fn render_inner(ui: &mut egui::Ui, state: &mut GameState) {
                 }
             });
     }
-}
-
-/// 年齢に応じた推奨教官日給を計算
-fn suggested_salary(age: u32) -> i64 {
-    // 若い引退者は低め、ベテランは高め（最低25G、最高80G）
-    let base = 25i64 + ((age as i64).saturating_sub(25)) * 2;
-    base.clamp(25, 80)
 }

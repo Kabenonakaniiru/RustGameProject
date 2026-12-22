@@ -224,3 +224,34 @@ fn test_staff_roles_apply_game_effects() {
             < 25 + 15 + state.daily_staff_salary() + state.training_dojo.daily_salary_total()
     );
 }
+
+#[test]
+fn test_hire_and_dismiss_staff_updates_salary_and_effects() {
+    let mut state = GameState::new_default();
+    state.pending_staff_candidates = vec![Staff::new("受付候補", "受付主任", 40)];
+    state.staff_list.clear();
+
+    assert_eq!(state.daily_staff_salary(), 0);
+    assert_eq!(state.quest_board_limit(), 8);
+    state.hire_staff(0).expect("候補職員を雇用できるべき");
+    assert_eq!(state.daily_staff_salary(), 40);
+    assert_eq!(state.quest_board_limit(), 10);
+    assert!(state.pending_staff_candidates.is_empty());
+
+    state.dismiss_staff(0).expect("雇用職員を解雇できるべき");
+    assert_eq!(state.daily_staff_salary(), 0);
+    assert_eq!(state.quest_board_limit(), 8);
+    assert_eq!(state.pending_staff_candidates.len(), 1);
+}
+
+#[test]
+fn test_pending_staff_candidates_serde_backward_compatibility() {
+    let state = GameState::new_default();
+    let loaded = deserialize_legacy_save(&state, |value| {
+        value
+            .as_object_mut()
+            .expect("GameState JSON should be object")
+            .remove("pending_staff_candidates");
+    });
+    assert!(loaded.pending_staff_candidates.is_empty());
+}

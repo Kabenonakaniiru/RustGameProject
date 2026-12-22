@@ -14,7 +14,7 @@ pub use adventurer::{Adventurer, AdventurerStatus, DeathCause, Skill, SkillType,
 pub use audit::{
     AUDIT_PERIOD_DAYS, AuditReport, AuditResult, MAX_CONSECUTIVE_FAILURES, MonthlyAudit,
 };
-pub use finance::{Staff, StaffRole};
+pub use finance::{Staff, StaffRole, generate_staff_candidates};
 pub use guild_rank::{
     FactionTrustRequirement, FactionTrustStatus, GuildRank, PromotionRequirement,
 };

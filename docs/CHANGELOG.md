@@ -6,6 +6,12 @@
 
 ## Phase D / C（2026-12-22）
 
+* [x] **C-2: 職員採用候補・雇用／解雇・給与統一**:
+  * `src/core/finance.rs`: 職員候補生成を追加し、決定論的RNGで候補名・役職・日給を生成。
+  * `src/core/state.rs`: `pending_staff_candidates`（レガシー互換付き）、`refresh_staff_candidates()`、`hire_staff()`、`dismiss_staff()` を実装し、雇用・解雇・10日ごとの候補更新を日誌と人件費へ接続。
+  * `src/ui/views/staff.rs`: 候補一覧・雇用／解雇ボタン・候補更新操作を Action パターンで追加。
+  * `src/ui/views/adventurers.rs`: 重複した教官日給関数を撤去し、`training::suggested_instructor_salary()` に統一。
+  * Unit テスト 64件全パス・Clippyゼロ警告維持。
 * [x] **D-1: 開業地域の地域特性パラメータ**:
   * `src/core/state.rs`: 地域別の初期資金・勢力信頼度・税・光熱費・得意在庫カテゴリと相場傾向を `LocationProfile` として定義し、`new_with_profile()` に適用。
   * `src/ui/views/setup.rs`: 地域選択時に初期資金・維持費・得意在庫・勢力信頼度をプレビュー表示。

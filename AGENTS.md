@@ -81,11 +81,11 @@ docs/
 ## 4. 実装状況と次回作業予定
 
 * 過去フェーズ（Phase 1〜3・Phase A完了分）の詳細履歴は [docs/CHANGELOG.md](file:///workspaces/rust_game_project/docs/CHANGELOG.md) を参照。
-* **Unit テスト**: 62件全パス状態（2026-12-22 確認）。
+* **Unit テスト**: 64件全パス状態（2026-12-22 確認）。
 
 ### 次回作業予定（最優先方針：ダミーデータ・未接続箇所の置換）
 * 細粒度の優先タスク一覧は **[docs/ROADMAP.md](file:///workspaces/rust_game_project/docs/ROADMAP.md)** を参照し、原則 **1タスク＝1セッション** で上から順に進めてください。
-* Phase A（A-1〜A-4）、B-1〜B-6、Phase D（D-1〜D-2）、C-1、OPT-1〜OPT-4 は完了。次は **C-2（職員採用候補・雇用／解雇・給与計算統一）**へ進みます。
+* Phase A（A-1〜A-4）、B-1〜B-6、Phase D（D-1〜D-2）、C-1〜C-2、OPT-1〜OPT-4 は完了。次は **C-3（訓練所容量・施設拡張・維持費）**へ進みます。
 * 続けて **Phase D（繰り上げ）**（地域・シード連動初期生成）、**Phase C**（職員効果・雇用解雇・施設拡張）、**Phase E**（決着導線＆バランス検証・周回引継ぎ）へ進みます。
 
 ---

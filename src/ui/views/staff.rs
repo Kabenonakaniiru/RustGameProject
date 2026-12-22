@@ -1,7 +1,15 @@
 use crate::core::GameState;
 use eframe::egui;
 
+enum StaffAction {
+    None,
+    Hire(usize),
+    Dismiss(usize),
+    RefreshCandidates,
+}
+
 pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
+    let mut action = StaffAction::None;
     ui.heading("👥 職員・施設・維持費管理（支出項目）");
     ui.separator();
     ui.label("ギルドの運営には日々の人件費、固定資産税、光熱費がかかります。");
@@ -36,6 +44,12 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
                     ui.label(&staff.name);
                     ui.label(&staff.role);
                     ui.label(format!("{} G / 日", staff.salary));
+                    if ui.small_button("解雇").clicked()
+                        && let Some(index) =
+                            state.staff_list.iter().position(|s| s.name == staff.name)
+                    {
+                        action = StaffAction::Dismiss(index);
+                    }
                     ui.end_row();
                 }
             });
@@ -48,6 +62,25 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
     });
 
     ui.add_space(8.0);
+    ui.group(|ui| {
+        ui.heading("🧑‍💼 採用候補");
+        for (index, candidate) in state.pending_staff_candidates.iter().enumerate() {
+            ui.horizontal(|ui| {
+                ui.label(format!(
+                    "{}（{}・{} G / 日）",
+                    candidate.name, candidate.role, candidate.salary
+                ));
+                if ui.small_button("雇用").clicked() {
+                    action = StaffAction::Hire(index);
+                }
+            });
+        }
+        if ui.button("採用候補を更新").clicked() {
+            action = StaffAction::RefreshCandidates;
+        }
+    });
+
+    ui.add_space(8.0);
     ui.colored_label(
         egui::Color32::from_rgb(255, 120, 120),
         format!(
@@ -55,4 +88,19 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
             state.daily_total_expenses()
         ),
     );
+
+    match action {
+        StaffAction::Hire(index) => {
+            if let Err(error) = state.hire_staff(index) {
+                state.add_log(format!("【エラー】職員採用失敗: {error}"));
+            }
+        }
+        StaffAction::Dismiss(index) => {
+            if let Err(error) = state.dismiss_staff(index) {
+                state.add_log(format!("【エラー】職員解雇失敗: {error}"));
+            }
+        }
+        StaffAction::RefreshCandidates => state.refresh_staff_candidates(),
+        StaffAction::None => {}
+    }
 }

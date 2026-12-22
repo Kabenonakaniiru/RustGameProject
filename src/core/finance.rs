@@ -1,3 +1,5 @@
+use rand::Rng;
+use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 
 // ─── Staff ────────────────────────────────────────────────────────────────────
@@ -38,6 +40,30 @@ impl Staff {
             StaffRole::Other
         }
     }
+}
+
+/// 候補職員を決定論的RNGで生成する。
+pub fn generate_staff_candidates<R: Rng>(rng: &mut R) -> Vec<Staff> {
+    const NAME_POOL: &[&str] = &["ミレア", "オリバー", "ニナ", "ルドルフ", "フェイ", "ヨナ"];
+    const ROLE_POOL: &[(&str, i64)] = &[
+        ("受付主任", 38),
+        ("倉庫番・鑑定士", 42),
+        ("事務・会計係", 36),
+        ("補助受付", 28),
+    ];
+
+    let mut names: Vec<&str> = NAME_POOL.to_vec();
+    names.shuffle(rng);
+    (0..3)
+        .map(|index| {
+            let (role, base_salary) = ROLE_POOL[rng.gen_range(0..ROLE_POOL.len())];
+            Staff::new(
+                names[index],
+                role,
+                base_salary + i64::from(rng.gen_range(-3..=5)),
+            )
+        })
+        .collect()
 }
 
 // ─── LedgerEntry ──────────────────────────────────────────────────────────────

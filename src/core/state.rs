@@ -11,6 +11,7 @@ use super::adventurer::{
 use super::audit::MonthlyAudit;
 use super::finance::{
     LedgerBreakdown, LedgerEntry, LedgerKind, Staff, StaffRole, build_ledger_breakdown,
+    generate_staff_candidates,
 };
 use super::guild_rank::{GuildRank, PromotionRequirement};
 use super::inventory::{
@@ -193,6 +194,8 @@ pub struct GameState {
     pub market_multipliers: HashMap<String, f64>,
     pub quests: Vec<Quest>,
     pub staff_list: Vec<Staff>,
+    #[serde(default)]
+    pub pending_staff_candidates: Vec<Staff>,
     pub training_dojo: TrainingDojo,
     pub hall_of_fame: Vec<HallOfFameAdventurer>,
 
@@ -447,6 +450,11 @@ impl GameState {
             market_multipliers: default_market_multipliers(),
             quests,
             staff_list,
+            pending_staff_candidates: vec![
+                Staff::new("ミレア", "補助受付", 28),
+                Staff::new("オリバー", "倉庫番・鑑定士", 42),
+                Staff::new("ニナ", "事務・会計係", 36),
+            ],
             training_dojo: TrainingDojo::new(),
             hall_of_fame: Vec::new(),
             total_sales_revenue: 0,
@@ -512,6 +520,7 @@ impl GameState {
             LocationProfile::generate_initial_inventory(location_profile, &mut state.rng);
         state.quests = generate_initial_quests(&location, state.guild_rank, &mut state.rng);
         state.staff_list = LocationProfile::generate_initial_staff(&mut state.rng);
+        state.pending_staff_candidates = generate_staff_candidates(&mut state.rng);
 
         // 初期ログをプレイヤープロファイルに合わせて差し替え
         state.logs = vec![
@@ -550,6 +559,57 @@ impl GameState {
             .iter()
             .filter(|staff| staff.role_kind() == role)
             .count() as u32
+    }
+
+    /// 採用候補を現在のシードから再生成する。
+    pub fn refresh_staff_candidates(&mut self) {
+        self.pending_staff_candidates = generate_staff_candidates(&mut self.rng);
+        self.add_log("【人材紹介】新しい職員採用候補が集まりました。".to_string());
+    }
+
+    /// 候補インデックスから職員を雇用する。
+    pub fn hire_staff(&mut self, candidate_idx: usize) -> Result<(), &'static str> {
+        let candidate = self
+            .pending_staff_candidates
+            .get(candidate_idx)
+            .cloned()
+            .ok_or("採用候補が見つかりません")?;
+        if self
+            .staff_list
+            .iter()
+            .any(|staff| staff.name == candidate.name)
+        {
+            return Err("同名の職員が既に在籍しています");
+        }
+        let name = candidate.name.clone();
+        let role = candidate.role.clone();
+        let salary = candidate.salary;
+        self.staff_list.push(candidate);
+        self.pending_staff_candidates.remove(candidate_idx);
+        self.add_log(format!(
+            "【職員採用】{name} を{role}として雇用しました（日給: {salary}G）。"
+        ));
+        Ok(())
+    }
+
+    /// 在籍職員インデックスを解雇する。
+    pub fn dismiss_staff(&mut self, staff_idx: usize) -> Result<(), &'static str> {
+        let staff = self
+            .staff_list
+            .get(staff_idx)
+            .cloned()
+            .ok_or("職員が見つかりません")?;
+        self.staff_list.remove(staff_idx);
+        self.pending_staff_candidates.push(Staff::new(
+            staff.name.clone(),
+            staff.role.clone(),
+            staff.salary,
+        ));
+        self.add_log(format!(
+            "【職員解雇】{} を解雇しました（日給: {}G）。",
+            staff.name, staff.salary
+        ));
+        Ok(())
     }
 
     pub fn quest_board_limit(&self) -> usize {
@@ -730,7 +790,12 @@ impl GameState {
             self.maybe_generate_recruit();
         }
 
-        // 10. 市場相場の日次変動
+        // 10. 職員採用候補の定期更新
+        if self.day.is_multiple_of(10) {
+            self.refresh_staff_candidates();
+        }
+
+        // 11. 市場相場の日次変動
         fluctuate_market_multipliers(&mut self.market_multipliers, &mut self.rng);
     }
 
