@@ -4,6 +4,7 @@ use crate::core::inventory;
 #[test]
 fn test_sell_single_and_all_items() {
     let mut state = GameState::new_default();
+    state.staff_list.clear();
     let initial_gold = state.gold;
     let target_item = state.inventory[0].clone();
     let initial_count = target_item.count;
@@ -23,6 +24,7 @@ fn test_market_fluctuation_and_multiplier_sell_pricing() {
     use finance::LedgerKind;
 
     let mut state = GameState::new_default();
+    state.staff_list.clear();
     let initial_valuation = state.inventory_valuation();
     assert_eq!(
         initial_valuation.total_effective_value,
@@ -102,6 +104,7 @@ fn test_market_multipliers_serde_backward_compatibility() {
 #[test]
 fn test_sell_item_quantity_and_sell_item_all() {
     let mut state = GameState::new_default();
+    state.staff_list.clear();
     state
         .market_multipliers
         .insert("魔物部位".to_string(), 1.20);

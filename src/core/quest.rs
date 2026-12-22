@@ -430,6 +430,24 @@ pub fn generate_quest<R: Rng>(id: u64, guild_rank: GuildRank, rng: &mut R) -> Qu
     )
 }
 
+/// 指定シードと地域に応じて開業直後の掲示クエストを動的生成する。
+pub fn generate_initial_quests<R: Rng>(
+    location: &str,
+    guild_rank: GuildRank,
+    rng: &mut R,
+) -> Vec<Quest> {
+    (0..5)
+        .map(|index| {
+            let id = 100 + u64::try_from(index).unwrap_or(0);
+            let mut quest = generate_quest(id, guild_rank, rng);
+            if index == 0 {
+                quest.location = location.to_string();
+            }
+            quest
+        })
+        .collect()
+}
+
 fn pick_difficulty<R: Rng>(rank: GuildRank, rng: &mut R) -> QuestDifficulty {
     let weights: &[(QuestDifficulty, u32)] = match rank {
         GuildRank::F => &[

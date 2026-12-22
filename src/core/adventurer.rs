@@ -1,4 +1,5 @@
 use rand::Rng;
+use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 
 /// 冒険者の基礎能力値
@@ -185,6 +186,79 @@ pub struct Adventurer {
     pub skills: Vec<Skill>,       // 習得スキル一覧
     pub status: AdventurerStatus, // 現在の状態
     pub completed_quests: u32,    // クエスト完了数
+}
+
+/// 指定シードと地域に応じて開業直後の冒険者を動的生成する。
+pub fn generate_initial_adventurers<R: Rng>(location: &str, rng: &mut R) -> Vec<Adventurer> {
+    const NAME_POOL: &[&str] = &[
+        "アレン",
+        "エレナ",
+        "ボリス",
+        "リナ",
+        "クルト",
+        "セラ",
+        "ノア",
+        "ガルド",
+    ];
+    const SKILL_POOL: &[SkillType] = &[
+        SkillType::Swordsmanship,
+        SkillType::Shieldwork,
+        SkillType::Archery,
+        SkillType::AttackMagic,
+        SkillType::HealingMagic,
+        SkillType::Scouting,
+        SkillType::DisarmTrap,
+        SkillType::Herbalism,
+        SkillType::Mining,
+        SkillType::Tactics,
+    ];
+
+    let mut names: Vec<&str> = NAME_POOL.to_vec();
+    names.shuffle(rng);
+    let location_skill = match location {
+        "港町" | "交易都市" => SkillType::Tactics,
+        "辺境の砦" => SkillType::Swordsmanship,
+        "学術都市" => SkillType::AttackMagic,
+        _ => SkillType::Cooperation,
+    };
+
+    (0..5)
+        .map(|index| {
+            let id = u64::try_from(index + 1).unwrap_or(1);
+            let skill_count = rng.gen_range(1..=3);
+            let mut skills = Vec::new();
+            for skill_index in 0..skill_count {
+                let skill = if index == 0 && skill_index == 0 {
+                    location_skill
+                } else {
+                    SKILL_POOL[rng.gen_range(0..SKILL_POOL.len())]
+                };
+                if !skills
+                    .iter()
+                    .any(|known_skill: &Skill| known_skill.skill_type == skill)
+                {
+                    skills.push(Skill::new(skill, rng.gen_range(1..=3)));
+                }
+            }
+            Adventurer::new(
+                id,
+                names[index],
+                if rng.gen_bool(0.35) { "C" } else { "D" },
+                rng.gen_range(20..=32),
+                rng.gen_range(72..=84),
+                Stats::new(
+                    rng.gen_range(70..=130),
+                    rng.gen_range(8..=24),
+                    rng.gen_range(8..=22),
+                    rng.gen_range(8..=24),
+                    rng.gen_range(8..=22),
+                    rng.gen_range(8..=22),
+                    rng.gen_range(5..=18),
+                ),
+                skills,
+            )
+        })
+        .collect()
 }
 
 impl Adventurer {

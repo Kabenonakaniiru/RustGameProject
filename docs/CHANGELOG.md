@@ -4,6 +4,20 @@
 
 ---
 
+## Phase D / C（2026-12-22）
+
+* [x] **D-1: 開業地域の地域特性パラメータ**:
+  * `src/core/state.rs`: 地域別の初期資金・勢力信頼度・税・光熱費・得意在庫カテゴリと相場傾向を `LocationProfile` として定義し、`new_with_profile()` に適用。
+  * `src/ui/views/setup.rs`: 地域選択時に初期資金・維持費・得意在庫・勢力信頼度をプレビュー表示。
+* [x] **D-2: シード連動初期データ生成**:
+  * `src/core/adventurer.rs` / `src/core/quest.rs`: 開業時の冒険者・クエストを指定シードで動的生成。
+  * `src/core/state.rs`: 初期部隊・在庫・職員もシード連動で生成し、`new_default()` は固定スターターデータを維持。
+  * 同一シード再現・異シード差異の Unit テストを追加。
+* [x] **C-1: 職員役職別のギルド効果**:
+  * `src/core/finance.rs`: `StaffRole` に役職種別を追加し、既存の `role: String` 互換判定を実装。
+  * `src/core/state.rs` / `src/core/audit.rs`: 接待役のクエスト上限・志願確率、鑑定士の売却補正、会計係の固定費・上納金軽減を接続。
+  * Unit テスト 62件全パス・Clippyゼロ警告維持。
+
 ## Phase B（2026-12-11〜）
 
 ### 開発効率化

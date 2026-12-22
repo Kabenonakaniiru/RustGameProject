@@ -153,3 +153,74 @@ fn test_game_state_profile_initialization() {
     );
     assert!(custom_state.logs.iter().any(|l| l.contains("アシュレイ")));
 }
+
+#[test]
+fn test_location_profiles_apply_to_initial_state() {
+    let capital = GameState::new_with_profile("王都ギルド", "主人", "王都", 42);
+    let port = GameState::new_with_profile("港町ギルド", "主人", "港町", 42);
+    let frontier = GameState::new_with_profile("砦ギルド", "主人", "辺境の砦", 42);
+
+    assert_ne!(capital.gold, port.gold);
+    assert_ne!(port.daily_utility, frontier.daily_utility);
+    assert_ne!(
+        capital.faction_trust[&ClientFaction::Commerce],
+        port.faction_trust[&ClientFaction::Commerce]
+    );
+    assert!(
+        capital
+            .inventory
+            .iter()
+            .any(|item| item.category == "貴重品")
+    );
+    assert!(port.inventory.iter().any(|item| item.category == "交易品"));
+    assert!(
+        frontier
+            .inventory
+            .iter()
+            .any(|item| item.category == "魔物部位")
+    );
+}
+
+#[test]
+fn test_profile_seed_reproduces_dynamic_initial_data() {
+    let first = GameState::new_with_profile("蒼穹", "アッシュ", "港町", 12345);
+    let replay = GameState::new_with_profile("蒼穹", "アッシュ", "港町", 12345);
+    let other = GameState::new_with_profile("蒼穹", "アッシュ", "港町", 67890);
+
+    assert_eq!(first.adventurers, replay.adventurers);
+    assert_eq!(first.quests, replay.quests);
+    assert_eq!(first.inventory, replay.inventory);
+    assert_eq!(first.staff_list, replay.staff_list);
+
+    assert_ne!(first.adventurers, other.adventurers);
+    assert_ne!(first.quests, other.quests);
+    assert_ne!(first.inventory, other.inventory);
+    assert_ne!(first.staff_list, other.staff_list);
+}
+
+#[test]
+fn test_staff_roles_apply_game_effects() {
+    let mut state = GameState::new_default();
+    state.staff_list.clear();
+    assert_eq!(state.quest_board_limit(), 8);
+    assert_eq!(state.recruit_probability_bonus(), 0);
+    assert_eq!(state.appraiser_sales_multiplier(), 1.0);
+    assert_eq!(state.effective_tribute(100), 100);
+
+    state.staff_list.push(Staff::new("受付", "受付主任", 40));
+    state
+        .staff_list
+        .push(Staff::new("鑑定", "倉庫番・鑑定士", 35));
+    state
+        .staff_list
+        .push(Staff::new("会計", "事務・会計係", 30));
+
+    assert_eq!(state.quest_board_limit(), 10);
+    assert_eq!(state.recruit_probability_bonus(), 10);
+    assert_eq!(state.appraiser_sales_multiplier(), 1.05);
+    assert_eq!(state.effective_tribute(100), 90);
+    assert!(
+        state.daily_total_expenses()
+            < 25 + 15 + state.daily_staff_salary() + state.training_dojo.daily_salary_total()
+    );
+}

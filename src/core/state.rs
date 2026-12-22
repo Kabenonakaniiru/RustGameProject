@@ -1,13 +1,17 @@
+use rand::seq::SliceRandom;
 use rand::{Rng, SeedableRng};
 use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 use super::adventurer::{
-    Adventurer, AdventurerStatus, DeathCause, Skill, SkillType, Stats, generate_recruit,
+    Adventurer, AdventurerStatus, DeathCause, Skill, SkillType, Stats,
+    generate_initial_adventurers, generate_recruit,
 };
 use super::audit::MonthlyAudit;
-use super::finance::{LedgerBreakdown, LedgerEntry, LedgerKind, Staff, build_ledger_breakdown};
+use super::finance::{
+    LedgerBreakdown, LedgerEntry, LedgerKind, Staff, StaffRole, build_ledger_breakdown,
+};
 use super::guild_rank::{GuildRank, PromotionRequirement};
 use super::inventory::{
     InventoryItem, InventoryValuation, MarketTrend, add_or_merge_inventory_item,
@@ -16,10 +20,141 @@ use super::inventory::{
 };
 use super::meta::HallOfFameAdventurer;
 use super::party::Party;
-use super::quest::{ClientFaction, Quest, QuestDifficulty, QuestReport, generate_quest};
+use super::quest::{
+    ClientFaction, Quest, QuestDifficulty, QuestReport, generate_initial_quests, generate_quest,
+};
 use super::training::TrainingDojo;
 
 pub const DAYS_PER_YEAR: u32 = 365;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LocationProfile {
+    pub initial_gold: i64,
+    pub kingdom_trust: i32,
+    pub commerce_trust: i32,
+    pub civilian_trust: i32,
+    pub daily_tax: i64,
+    pub daily_utility: i64,
+    pub preferred_category: &'static str,
+    pub market_multiplier: f64,
+}
+
+impl LocationProfile {
+    #[must_use]
+    pub fn for_location(location: &str) -> Self {
+        match location {
+            "港町" => Self {
+                initial_gold: 3300,
+                kingdom_trust: 5,
+                commerce_trust: 25,
+                civilian_trust: 10,
+                daily_tax: 20,
+                daily_utility: 20,
+                preferred_category: "交易品",
+                market_multiplier: 1.10,
+            },
+            "辺境の砦" => Self {
+                initial_gold: 3000,
+                kingdom_trust: 20,
+                commerce_trust: 5,
+                civilian_trust: 15,
+                daily_tax: 30,
+                daily_utility: 18,
+                preferred_category: "魔物部位",
+                market_multiplier: 1.10,
+            },
+            "学術都市" => Self {
+                initial_gold: 3200,
+                kingdom_trust: 15,
+                commerce_trust: 10,
+                civilian_trust: 25,
+                daily_tax: 20,
+                daily_utility: 22,
+                preferred_category: "魔導素材",
+                market_multiplier: 1.10,
+            },
+            "交易都市" => Self {
+                initial_gold: 3800,
+                kingdom_trust: 10,
+                commerce_trust: 25,
+                civilian_trust: 15,
+                daily_tax: 22,
+                daily_utility: 14,
+                preferred_category: "交易品",
+                market_multiplier: 1.15,
+            },
+            _ => Self {
+                initial_gold: 3500,
+                kingdom_trust: 10,
+                commerce_trust: 15,
+                civilian_trust: 20,
+                daily_tax: 25,
+                daily_utility: 15,
+                preferred_category: "貴重品",
+                market_multiplier: 1.05,
+            },
+        }
+    }
+
+    fn generate_initial_inventory<R: Rng>(profile: Self, rng: &mut R) -> Vec<InventoryItem> {
+        const INVENTORY_POOL: &[(&str, &str, i64, i64)] = &[
+            ("ゴブリンの爪", "魔物部位", 20, 48),
+            ("オオカミの毛皮", "毛皮・皮革", 28, 65),
+            ("微光の魔石片", "魔導素材", 30, 70),
+            ("古い銅貨の袋", "古代遺物", 26, 60),
+            ("薬草（並）", "薬草・植物", 14, 34),
+            ("粗銅鉱石", "鉱石・金属", 22, 52),
+            ("商会の見本香辛料", "交易品", 30, 75),
+            ("騎士団の報奨銀貨", "貴重品", 45, 110),
+        ];
+
+        let mut items: Vec<InventoryItem> = Vec::new();
+        let preferred_index = INVENTORY_POOL
+            .iter()
+            .position(|item| item.1 == profile.preferred_category)
+            .unwrap_or(0);
+        for offset in 0..4u32 {
+            let index = if offset == 0 {
+                preferred_index
+            } else {
+                rng.gen_range(0..INVENTORY_POOL.len())
+            };
+            let (name, category, base_buy, base_market) = INVENTORY_POOL[index];
+            let count = rng.gen_range(2..=8);
+            let variance = f64::from(rng.gen_range(90..=115)) / 100.0;
+            let buy = ((base_buy as f64) * variance).round() as i64;
+            let market = ((base_market as f64) * variance).round() as i64;
+            add_or_merge_inventory_item(
+                &mut items,
+                InventoryItem::new(name, category, count, buy.max(5), market.max(buy + 10)),
+            );
+        }
+        items
+    }
+
+    fn generate_initial_staff<R: Rng>(rng: &mut R) -> Vec<Staff> {
+        const NAME_POOL: &[&str] = &["マルタ", "トマス", "セリア", "リコ", "ヘレン", "ダン"];
+        const ROLES: &[&str] = &["受付主任", "倉庫番・鑑定士", "事務・会計係"];
+
+        let mut names: Vec<&str> = NAME_POOL.to_vec();
+        names.shuffle(rng);
+        let mut staff = Vec::with_capacity(3);
+        for (role, name) in ROLES.iter().zip(names) {
+            staff.push(Staff::new(name, *role, rng.gen_range(28..=45)));
+        }
+        staff
+    }
+
+    #[must_use]
+    pub fn starter_inventory_item(self) -> InventoryItem {
+        match self.preferred_category {
+            "魔物部位" => InventoryItem::new("ゴブリンの爪", "魔物部位", 8, 30, 65),
+            "交易品" => InventoryItem::new("商会の見本香辛料", "交易品", 6, 35, 75),
+            "魔導素材" => InventoryItem::new("微光の魔石片", "魔導素材", 6, 30, 70),
+            _ => InventoryItem::new("王宮勲章用の輝石", "貴重品", 2, 420, 980),
+        }
+    }
+}
 
 fn default_rng() -> Pcg64 {
     Pcg64::seed_from_u64(42)
@@ -342,13 +477,41 @@ impl GameState {
         let guild_name = guild_name.into();
         let master_name = master_name.into();
         let location = location.into();
+        let location_profile = LocationProfile::for_location(&location);
 
         let mut state = Self::new_default();
         state.guild_name = guild_name;
         state.master_name = master_name;
-        state.location = location;
+        state.location.clone_from(&location);
+        state.gold = location_profile.initial_gold;
+        state.daily_tax = location_profile.daily_tax;
+        state.daily_utility = location_profile.daily_utility;
+        state
+            .faction_trust
+            .insert(ClientFaction::Kingdom, location_profile.kingdom_trust);
+        state
+            .faction_trust
+            .insert(ClientFaction::Commerce, location_profile.commerce_trust);
+        state
+            .faction_trust
+            .insert(ClientFaction::Civilian, location_profile.civilian_trust);
+        state.market_multipliers.insert(
+            location_profile.preferred_category.to_string(),
+            location_profile.market_multiplier,
+        );
         state.rng_seed = seed;
         state.rng = Pcg64::seed_from_u64(seed);
+        state.adventurers = generate_initial_adventurers(&location, &mut state.rng);
+        state.parties = Vec::new();
+        let mut first_party = Party::new(1, "第一遊撃小隊");
+        for adventurer_id in 1..=4u64 {
+            let _ = first_party.add_member(adventurer_id);
+        }
+        state.parties.push(first_party);
+        state.inventory =
+            LocationProfile::generate_initial_inventory(location_profile, &mut state.rng);
+        state.quests = generate_initial_quests(&location, state.guild_rank, &mut state.rng);
+        state.staff_list = LocationProfile::generate_initial_staff(&mut state.rng);
 
         // 初期ログをプレイヤープロファイルに合わせて差し替え
         state.logs = vec![
@@ -382,12 +545,46 @@ impl GameState {
         self.staff_list.iter().map(|s| s.salary).sum()
     }
 
-    /// 1日あたりの固定支出合計（税＋光熱費＋職員給＋道場教官給）
-    pub fn daily_total_expenses(&self) -> i64 {
-        self.daily_tax
+    pub fn staff_role_count(&self, role: StaffRole) -> u32 {
+        self.staff_list
+            .iter()
+            .filter(|staff| staff.role_kind() == role)
+            .count() as u32
+    }
+
+    pub fn quest_board_limit(&self) -> usize {
+        8 + usize::try_from(self.staff_role_count(StaffRole::Reception) * 2).unwrap_or(0)
+    }
+
+    pub fn recruit_probability_bonus(&self) -> u32 {
+        self.staff_role_count(StaffRole::Reception) * 10
+    }
+
+    pub fn appraiser_sales_multiplier(&self) -> f64 {
+        1.0 + f64::from(self.staff_role_count(StaffRole::Appraiser)) * 0.05
+    }
+
+    pub fn effective_tribute(&self, base_tribute: i64) -> i64 {
+        let discount = f64::from(self.staff_role_count(StaffRole::Accountant)).mul_add(0.10, 0.0);
+        ((base_tribute as f64) * (1.0 - discount.min(0.30))).round() as i64
+    }
+
+    fn staff_expense_reduction(&self) -> i64 {
+        let base_expenses = self.daily_tax
             + self.daily_utility
             + self.daily_staff_salary()
-            + self.training_dojo.daily_salary_total()
+            + self.training_dojo.daily_salary_total();
+        let rate = f64::from(self.staff_role_count(StaffRole::Accountant)) * 0.05;
+        (base_expenses as f64 * rate.min(0.20)).round() as i64
+    }
+
+    /// 1日あたりの固定支出合計（税＋光熱費＋職員給＋道場教官給）
+    pub fn daily_total_expenses(&self) -> i64 {
+        let base_expenses = self.daily_tax
+            + self.daily_utility
+            + self.daily_staff_salary()
+            + self.training_dojo.daily_salary_total();
+        (base_expenses - self.staff_expense_reduction()).max(0)
     }
 
     /// 指定カテゴリの現在市場相場倍率を取得する（未登録は 1.00）
@@ -781,9 +978,13 @@ impl GameState {
 
     /// 月次監査の実行・上納金引き落とし・ゲームオーバー判定
     pub fn process_monthly_audit(&mut self) {
-        let report = self
-            .audit
-            .execute_audit(self.day, self.guild_rank, self.gold);
+        let tribute_required = self.effective_tribute(self.guild_rank.monthly_tribute());
+        let report = self.audit.execute_audit_with_tribute(
+            self.day,
+            self.guild_rank,
+            self.gold,
+            tribute_required,
+        );
 
         // 上納金の控除
         if report.tribute_paid > 0 {
@@ -1073,8 +1274,11 @@ impl GameState {
         let multiplier = self.market_multiplier(&item.category);
         let unit_price = item.effective_market_price(multiplier);
         let unit_profit = item.effective_unit_profit(multiplier);
-        let revenue = unit_price * i64::from(sell_count);
-        let profit = unit_profit * i64::from(sell_count);
+        let sales_multiplier = self.appraiser_sales_multiplier();
+        let revenue =
+            ((unit_price as f64) * i64::from(sell_count) as f64 * sales_multiplier).round() as i64;
+        let profit =
+            ((unit_profit as f64) * i64::from(sell_count) as f64 * sales_multiplier).round() as i64;
         let item_name = item.name.clone();
 
         self.record_transaction(LedgerKind::SalesRevenue, revenue);
@@ -1110,7 +1314,9 @@ impl GameState {
     /// 全在庫を一括売却（現在市場相場倍率を反映）
     pub fn sell_all_items(&mut self) -> i64 {
         let valuation = self.inventory_valuation();
-        let total_earn = valuation.total_effective_value;
+        let total_earn = (valuation.total_effective_value as f64
+            * self.appraiser_sales_multiplier())
+        .round() as i64;
 
         if total_earn > 0 {
             self.record_transaction(LedgerKind::SalesRevenue, total_earn);
@@ -1138,9 +1344,9 @@ impl GameState {
 
     /// 受注待ちクエストを補充する（上限8件、5日ごとに呼ばれる）
     fn refill_quests(&mut self) {
-        const MAX_AVAILABLE: usize = 8;
+        let max_available = self.quest_board_limit();
         let available_count = self.quests.iter().filter(|q| !q.is_dispatched).count();
-        if available_count >= MAX_AVAILABLE {
+        if available_count >= max_available {
             return;
         }
         // 1〜2件補充
@@ -1148,7 +1354,7 @@ impl GameState {
             let r: u32 = self.rng.gen_range(0..2);
             (r + 1) as usize
         };
-        let actually_add = count_to_add.min(MAX_AVAILABLE - available_count);
+        let actually_add = count_to_add.min(max_available - available_count);
 
         for _ in 0..actually_add {
             let new_id = self.alloc_entity_id();
@@ -1173,7 +1379,7 @@ impl GameState {
             return;
         }
         // 名声が高いほど志願者が来やすい（確率: 50% + 名声/4 ％）
-        let prob: u32 = (50 + self.reputation / 4).min(90);
+        let prob: u32 = (50 + self.reputation / 4 + self.recruit_probability_bonus()).min(100);
         let roll: u32 = self.rng.gen_range(0..100);
         if roll >= prob {
             return;

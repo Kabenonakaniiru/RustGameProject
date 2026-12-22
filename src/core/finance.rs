@@ -2,6 +2,14 @@ use serde::{Deserialize, Serialize};
 
 // ─── Staff ────────────────────────────────────────────────────────────────────
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StaffRole {
+    Reception,
+    Appraiser,
+    Accountant,
+    Other,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Staff {
     pub name: String,
@@ -15,6 +23,19 @@ impl Staff {
             name: name.into(),
             role: role.into(),
             salary,
+        }
+    }
+
+    #[must_use]
+    pub fn role_kind(&self) -> StaffRole {
+        if self.role.contains("受付") {
+            StaffRole::Reception
+        } else if self.role.contains("鑑定") || self.role.contains("倉庫") {
+            StaffRole::Appraiser
+        } else if self.role.contains("会計") || self.role.contains("事務") {
+            StaffRole::Accountant
+        } else {
+            StaffRole::Other
         }
     }
 }

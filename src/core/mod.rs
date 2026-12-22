@@ -14,7 +14,7 @@ pub use adventurer::{Adventurer, AdventurerStatus, DeathCause, Skill, SkillType,
 pub use audit::{
     AUDIT_PERIOD_DAYS, AuditReport, AuditResult, MAX_CONSECUTIVE_FAILURES, MonthlyAudit,
 };
-pub use finance::Staff;
+pub use finance::{Staff, StaffRole};
 pub use guild_rank::{
     FactionTrustRequirement, FactionTrustStatus, GuildRank, PromotionRequirement,
 };
@@ -24,7 +24,7 @@ pub use party::{MAX_PARTY_MEMBERS, Party};
 pub use quest::{
     ClientFaction, Quest, QuestDifficulty, QuestOutcomeType, QuestReport, QuestResolution,
 };
-pub use state::GameState;
+pub use state::{GameState, LocationProfile};
 pub use training::{Instructor, TrainingDojo};
 
 use std::fs::File;

@@ -345,6 +345,7 @@ mod tests {
     #[test]
     fn test_apply_market_actions_sell_one_stack_and_all() {
         let mut state = GameState::new_default();
+        state.staff_list.clear();
         state
             .market_multipliers
             .insert("魔物部位".to_string(), 1.30);

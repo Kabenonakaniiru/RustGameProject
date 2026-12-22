@@ -95,7 +95,21 @@ impl MonthlyAudit {
         guild_rank: GuildRank,
         current_gold: i64,
     ) -> AuditReport {
-        let tribute_required = guild_rank.monthly_tribute();
+        self.execute_audit_with_tribute(
+            current_day,
+            guild_rank,
+            current_gold,
+            guild_rank.monthly_tribute(),
+        )
+    }
+
+    pub fn execute_audit_with_tribute(
+        &mut self,
+        current_day: u32,
+        guild_rank: GuildRank,
+        current_gold: i64,
+        tribute_required: i64,
+    ) -> AuditReport {
         let quests_required = guild_rank.monthly_quest_requirement();
         let quests_done = self.quests_completed_this_period;
 

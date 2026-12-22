@@ -1,3 +1,4 @@
+use crate::core::LocationProfile;
 use eframe::egui;
 
 /// 初期設定フォームのデータ
@@ -169,6 +170,19 @@ pub fn render(ui: &mut egui::Ui, form: &mut SetupForm) -> SetupAction {
                         .hint_text("任意の地域名を入力可能")
                         .font(egui::TextStyle::Body),
                 );
+                let profile = LocationProfile::for_location(form.location.trim());
+                ui.add_space(4.0);
+                ui.small(format!(
+                    "特性: 初期資金 {}G / 税 {}G・光熱費 {}G / 得意在庫 {} / 市場倍率 {:.0}% / 信頼度 王国{} 商会{} 民間{}",
+                    profile.initial_gold,
+                    profile.daily_tax,
+                    profile.daily_utility,
+                    profile.preferred_category,
+                    profile.market_multiplier * 100.0,
+                    profile.kingdom_trust,
+                    profile.commerce_trust,
+                    profile.civilian_trust,
+                ));
             });
 
             ui.add_space(10.0);
