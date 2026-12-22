@@ -115,7 +115,7 @@
 
 ## 開発保守タスク（Phase B 完了後・Phase D 着手前）
 
-- [ ] **OPT-3: 肥大ファイルの分割（`src/core/mod.rs` テスト分割・`quest_loot.rs` 分離など）**
+- [x] **OPT-3: 肥大ファイルの分割（`src/core/mod.rs` テスト分割・`quest_loot.rs` 分離など）**
   - **対象**: `src/core/mod.rs`, `src/core/quest.rs`（必要に応じ `src/core/state.rs`）
   - **作業内容**:
     - `src/core/mod.rs` のユニットテスト（約940行）をドメイン別に分割する。

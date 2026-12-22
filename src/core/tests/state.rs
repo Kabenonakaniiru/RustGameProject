@@ -1,0 +1,155 @@
+use super::*;
+
+#[test]
+fn test_advance_day_expenses() {
+    let mut state = GameState::new_default();
+    let initial_gold = state.gold;
+    let expenses = state.daily_total_expenses();
+
+    state.advance_day();
+
+    assert_eq!(state.day, 2);
+    assert_eq!(state.gold, initial_gold - expenses);
+    assert_eq!(state.total_expenses, expenses);
+}
+
+#[test]
+fn test_entity_id_allocator_returns_unique_sequential_ids() {
+    let mut state = GameState::new_default();
+
+    assert_eq!(state.alloc_entity_id(), 100);
+    assert_eq!(state.alloc_entity_id(), 101);
+    assert_eq!(state.next_entity_id, 102);
+}
+
+#[test]
+fn test_aging_and_lifespan_death() {
+    let mut state = GameState::new_default();
+    let initial_str = state.adventurers[0].stats.strength;
+
+    // 冒険者の年齢を44歳に引き上げ
+    state.adventurers[0].age = 44;
+
+    // 364日進める（まだ年を越さない）
+    for _ in 0..364 {
+        state.day += 1;
+    }
+    // 365日目に advance_day()
+    state.advance_day();
+
+    // 45歳に加齢し、身体能力の減衰が始まる
+    assert_eq!(state.adventurers[0].age, 45);
+    assert!(state.adventurers[0].stats.strength <= initial_str);
+
+    // 寿命に到達した冒険者の老衰永眠テスト
+    state.adventurers[1].age = 81;
+    state.adventurers[1].natural_lifespan = 82;
+
+    // 次の年の境界まで進める
+    for _ in 0..364 {
+        state.day += 1;
+    }
+    state.advance_day();
+
+    // 82歳に達して老衰永眠となり、殿堂（Hall of Fame）に登録される
+    assert!(matches!(
+        state.adventurers[1].status,
+        AdventurerStatus::Fallen {
+            cause: DeathCause::NaturalDeath,
+            ..
+        }
+    ));
+    assert!(!state.hall_of_fame.is_empty());
+    assert_eq!(state.hall_of_fame[0].name, "エレナ");
+}
+
+#[test]
+fn test_recruit_generation_and_acceptance() {
+    let mut state = GameState::new_default();
+    let initial_adv_count = state.adventurers.len();
+
+    // 名声を高めて志願者確率を最大化
+    state.reputation = 200;
+
+    // 7日進める（7日目に maybe_generate_recruit が実行）
+    for _ in 0..7 {
+        state.advance_day();
+    }
+
+    // pending_recruits の状態に応じてテスト
+    let recruits_len = state.pending_recruits.len();
+
+    if recruits_len > 0 {
+        let recruit_name = state.pending_recruits[0].name.clone();
+        state.accept_recruit(0).expect("採用に成功するべき");
+        assert_eq!(state.adventurers.len(), initial_adv_count + 1);
+        assert!(
+            state
+                .adventurers
+                .last()
+                .is_some_and(|a| a.name == recruit_name)
+        );
+
+        if !state.pending_recruits.is_empty() {
+            let prev_len = state.pending_recruits.len();
+            state.decline_recruit(0).expect("見送りに成功するべき");
+            assert_eq!(state.pending_recruits.len(), prev_len - 1);
+        }
+    }
+    // 範囲外インデックスへの採用はエラー
+    assert!(state.accept_recruit(999).is_err());
+}
+
+#[test]
+fn test_save_and_load_roundtrip() {
+    let mut state = GameState::new_default();
+    state.day = 120;
+    state.gold = 77777;
+    state.reputation = 150;
+    state.add_log("セーブデータ検証ログ");
+
+    let temp_dir = std::env::temp_dir();
+    let temp_file = temp_dir.join("test_save_game_data.json");
+
+    save_game(&state, &temp_file).expect("Save should succeed");
+    let loaded = load_game(&temp_file).expect("Load should succeed");
+
+    assert_eq!(state.guild_name, loaded.guild_name);
+    assert_eq!(state.master_name, loaded.master_name);
+    assert_eq!(state.location, loaded.location);
+    assert_eq!(state.day, loaded.day);
+    assert_eq!(state.gold, loaded.gold);
+    assert_eq!(state.guild_rank, loaded.guild_rank);
+    assert_eq!(state.reputation, loaded.reputation);
+    assert_eq!(state.adventurers.len(), loaded.adventurers.len());
+    assert_eq!(state.parties.len(), loaded.parties.len());
+    assert_eq!(state.faction_trust, loaded.faction_trust);
+    assert_eq!(state.logs, loaded.logs);
+
+    let _ = std::fs::remove_file(temp_file);
+}
+
+#[test]
+fn test_game_state_profile_initialization() {
+    // デフォルト初期化
+    let default_state = GameState::new_default();
+    assert_eq!(default_state.guild_name, "冒険者ギルド");
+    assert_eq!(default_state.master_name, "ギルドマスター");
+    assert_eq!(default_state.location, "王都");
+    assert_eq!(default_state.rng_seed, 42);
+
+    // プロファイル指定初期化
+    let custom_state =
+        GameState::new_with_profile("蒼穹の冒険者ギルド", "アシュレイ", "港町", 12345);
+    assert_eq!(custom_state.guild_name, "蒼穹の冒険者ギルド");
+    assert_eq!(custom_state.master_name, "アシュレイ");
+    assert_eq!(custom_state.location, "港町");
+    assert_eq!(custom_state.rng_seed, 12345);
+    assert!(
+        custom_state
+            .logs
+            .iter()
+            .any(|l| l.contains("蒼穹の冒険者ギルド") && l.contains("港町"))
+    );
+    assert!(custom_state.logs.iter().any(|l| l.contains("アシュレイ")));
+}

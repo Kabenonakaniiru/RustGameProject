@@ -7,6 +7,10 @@
 ## Phase B（2026-12-11〜）
 
 ### 開発効率化
+* [x] **OPT-3: 肥大ファイルの分割**:
+  * `src/core/mod.rs`: 約1120行の単一テストモジュールを `src/core/tests.rs` とドメイン別サブモジュール（`state` / `party` / `quest` / `training` / `inventory` / `audit_finance`）へ分割。
+  * `src/core/quest_loot.rs`: 戦利品テンプレート・ドロッププール・生成ロジックを `quest.rs` から分離し、`quest.rs` はクエスト定義と解決処理を担当する構成へ整理。
+  * 振る舞い変更なし。Unit テスト 59件全パス維持・Clippyゼロ警告。
 * [x] **OPT-4: GitHub Actions CI（`rust-toolchain.toml` / `.github/workflows/ci.yml`）整備**:
   * `rust-toolchain.toml`: Rust 1.100.0・rustfmt・Clippyをプロジェクト全体で固定。
   * `.github/workflows/ci.yml`: `push` / `pull_request` に応じて整形確認・テスト・Clippyをこの順で実行するCIジョブを追加。
