@@ -1,6 +1,16 @@
 use super::*;
 
 #[test]
+fn test_party_member_limit_can_exceed_default_limit() {
+    let mut party = Party::new(1, "拡張小隊");
+    for id in 1..=12 {
+        assert!(party.add_member_with_limit(id, 12).is_ok());
+    }
+    assert_eq!(party.member_ids.len(), 12);
+    assert!(party.add_member_with_limit(13, 12).is_err());
+}
+
+#[test]
 fn test_party_max_10_members_and_synergy() {
     let state = GameState::new_default();
     let mut large_party = Party::new(10, "大遠征隊");

@@ -1,4 +1,4 @@
-use crate::core::{self, GameState, SaveSlotInfo};
+use crate::core::{self, GameState, MetaState, SaveSlotInfo};
 use crate::ui::config::{SETTINGS_FILE_PATH, UserSettings, WindowSizePreset};
 use crate::ui::views::setup::{SetupAction, SetupForm};
 use crate::ui::views::title_screen::{SlotSelectAction, TitleAction};
@@ -30,6 +30,9 @@ pub struct GuildApp {
     pub current_slot: usize,
     /// スロット選択画面用キャッシュ
     pub save_slots: Vec<SaveSlotInfo>,
+    /// 上書き確認待ちのスロット番号
+    pub pending_overwrite_slot: Option<usize>,
+    pub meta: MetaState,
 }
 
 impl Default for GuildApp {
@@ -42,17 +45,27 @@ impl GuildApp {
     #[must_use]
     pub fn new() -> Self {
         let settings = UserSettings::load_from_file_or_default(SETTINGS_FILE_PATH);
+        let (meta, meta_load_error) = match core::load_meta(core::META_FILE_PATH) {
+            Ok(meta) => (meta, None),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (MetaState::new(), None),
+            Err(error) => (
+                MetaState::new(),
+                Some(format!("周回データ読込失敗（新規データで開始）: {error}")),
+            ),
+        };
         Self {
             phase: AppPhase::TitleScreen,
             setup_form: SetupForm::default(),
             state: GameState::new_default(),
             current_tab: Tab::GuildOverview,
-            status_message: None,
+            status_message: meta_load_error,
             settings,
             is_settings_open: false,
             has_auto_adjusted_size: false,
             current_slot: 0,
             save_slots: Vec::new(),
+            pending_overwrite_slot: None,
+            meta,
         }
     }
 
@@ -77,6 +90,28 @@ impl GuildApp {
             &self.setup_form.location,
             seed,
         );
+        for blueprint in &self.meta.unlocked_blueprints {
+            match blueprint.as_str() {
+                "本拠点拡張図面" => {
+                    self.state.facility_levels.headquarters =
+                        (self.state.facility_levels.headquarters + 1).min(5);
+                }
+                "訓練所拡張図面" => {
+                    self.state.facility_levels.training_dojo =
+                        (self.state.facility_levels.training_dojo + 1).min(5);
+                }
+                "倉庫拡張図面" => {
+                    self.state.facility_levels.warehouse =
+                        (self.state.facility_levels.warehouse + 1).min(5);
+                }
+                "殿堂拡張図面" => {
+                    self.state.facility_levels.warehouse =
+                        (self.state.facility_levels.warehouse + 1).min(5);
+                    self.state.training_dojo.max_trainees = self.state.trainee_limit();
+                }
+                _ => {}
+            }
+        }
         self.current_slot = slot;
         self.current_tab = Tab::GuildOverview;
         self.status_message = Some(format!(
@@ -165,6 +200,27 @@ impl GuildApp {
             }
         }
     }
+
+    fn sync_meta_from_state(&mut self) {
+        self.meta
+            .record_highest_rank(format!("{:?}", self.state.guild_rank).as_str());
+        for entry in &self.state.hall_of_fame {
+            self.meta.record_adventurer(entry.clone());
+        }
+        if self.meta.hall_of_fame.len() >= 10 {
+            self.meta.unlock_blueprint("殿堂拡張図面");
+        }
+        self.meta.record_playthrough_end(self.state.rng_seed);
+        if self.state.game_cleared {
+            self.meta.unlock_blueprint("本拠点拡張図面");
+        }
+        if self.state.game_over {
+            self.meta.unlock_blueprint("訓練所拡張図面");
+        }
+        if let Err(error) = core::save_meta(&self.meta, core::META_FILE_PATH) {
+            self.status_message = Some(format!("周回データ保存失敗: {error}"));
+        }
+    }
 }
 
 impl eframe::App for GuildApp {
@@ -212,7 +268,7 @@ impl eframe::App for GuildApp {
             AppPhase::TitleScreen => {
                 egui::CentralPanel::default().show(ui, |ui| {
                     let has_saves = Self::has_any_save_data();
-                    let action = views::title_screen::render_title(ui, has_saves);
+                    let action = views::title_screen::render_title(ui, has_saves, &self.meta);
                     match action {
                         TitleAction::NewGame => {
                             self.refresh_save_slots();
@@ -234,9 +290,17 @@ impl eframe::App for GuildApp {
                     let action = views::title_screen::render_slot_select_new(ui, &self.save_slots);
                     match action {
                         SlotSelectAction::SelectSlot(slot) => {
-                            self.phase = AppPhase::InitialSetup;
-                            // 選択スロットを一時保存（start_new_game に渡す）
-                            self.current_slot = slot;
+                            if let Some(info) = self
+                                .save_slots
+                                .iter()
+                                .find(|save_slot| save_slot.slot == slot)
+                            {
+                                self.pending_overwrite_slot = Some(slot);
+                                let _ = info;
+                            } else {
+                                self.phase = AppPhase::InitialSetup;
+                                self.current_slot = slot;
+                            }
                         }
                         SlotSelectAction::Back => {
                             self.phase = AppPhase::TitleScreen;
@@ -251,6 +315,51 @@ impl eframe::App for GuildApp {
                         SlotSelectAction::None => {}
                     }
                 });
+
+                if let Some(slot) = self.pending_overwrite_slot {
+                    let is_corrupted = self
+                        .save_slots
+                        .iter()
+                        .find(|save_slot| save_slot.slot == slot)
+                        .is_some_and(|save_slot| {
+                            save_slot.status == core::SaveSlotStatus::Corrupted
+                        });
+                    let mut confirmed = false;
+                    let mut cancelled = false;
+                    egui::Window::new("セーブスロットの上書き確認")
+                        .collapsible(false)
+                        .resizable(false)
+                        .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                        .show(ui.ctx(), |ui| {
+                            if is_corrupted {
+                                ui.label(format!(
+                                    "スロット{slot}には破損・読込不能のデータがあります。"
+                                ));
+                                ui.label("上書きすると元のデータは復元できません。");
+                            } else {
+                                ui.label(format!("スロット{slot}の既存セーブを上書きしますか？"));
+                                ui.label(
+                                    "上書きすると現在保存されているギルドデータは失われます。",
+                                );
+                            }
+                            ui.add_space(8.0);
+                            ui.horizontal(|ui| {
+                                if ui.button("上書きして開業").clicked() {
+                                    confirmed = true;
+                                }
+                                if ui.button("キャンセル").clicked() {
+                                    cancelled = true;
+                                }
+                            });
+                        });
+                    if confirmed {
+                        self.pending_overwrite_slot = None;
+                        self.current_slot = slot;
+                        self.phase = AppPhase::InitialSetup;
+                    } else if cancelled {
+                        self.pending_overwrite_slot = None;
+                    }
+                }
             }
             AppPhase::InitialSetup => {
                 egui::CentralPanel::default().show(ui, |ui| {
@@ -407,6 +516,7 @@ impl eframe::App for GuildApp {
                 // 4. セントラルパネル（選択中タブの詳細画面、縦横スクロール追従）
                 egui::CentralPanel::default().show(ui, |ui| {
                     if self.state.game_over || self.state.game_cleared {
+                        self.sync_meta_from_state();
                         if views::overview::render_result(ui, &self.state) {
                             self.phase = AppPhase::TitleScreen;
                         }

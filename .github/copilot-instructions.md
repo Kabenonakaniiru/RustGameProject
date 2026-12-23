@@ -44,7 +44,7 @@
 ### テスト
 - `core` ロジックには必ず Unit テストを書く。`#[cfg(test)]` モジュール内に配置。
 - `cargo test` で画面なし環境（CI / DevContainer）でも高速動作すること。
-- 現在 19 件の Unit テストが全パス。
+- `cargo test` の Unit テスト件数は継続的に更新し、`AGENTS.md` の記載と一致させる。
 
 ### コメント・ドキュメント
 - 既存のコメント・docstring は変更対象でない限り保持する。

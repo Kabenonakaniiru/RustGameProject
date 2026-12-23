@@ -79,6 +79,8 @@ pub enum LedgerKind {
     Tribute,
     /// 固定経費（税＋光熱費＋職員給＋教官給）（支出）
     DailyExpense,
+    /// 施設設備投資（支出）
+    FacilityInvestment,
 }
 
 impl LedgerKind {
@@ -88,6 +90,7 @@ impl LedgerKind {
             Self::SalesRevenue => "素材売却",
             Self::Tribute => "上納金",
             Self::DailyExpense => "固定経費",
+            Self::FacilityInvestment => "設備投資",
         }
     }
 
@@ -121,6 +124,7 @@ pub struct LedgerBreakdown {
     pub sales_revenue: i64,
     pub daily_expense: i64,
     pub tribute: i64,
+    pub facility_investment: i64,
 }
 
 impl LedgerBreakdown {
@@ -129,7 +133,7 @@ impl LedgerBreakdown {
     }
 
     pub const fn total_expense(&self) -> i64 {
-        self.daily_expense + self.tribute
+        self.daily_expense + self.tribute + self.facility_investment
     }
 
     pub const fn net(&self) -> i64 {
@@ -142,6 +146,7 @@ impl LedgerBreakdown {
             LedgerKind::SalesRevenue => self.sales_revenue += amount,
             LedgerKind::Tribute => self.tribute += amount,
             LedgerKind::DailyExpense => self.daily_expense += amount,
+            LedgerKind::FacilityInvestment => self.facility_investment += amount,
         }
     }
 }
@@ -163,6 +168,7 @@ pub fn build_ledger_breakdown(
             sales_revenue: fallback_sales_revenue,
             daily_expense: fallback_expenses,
             tribute: 0,
+            facility_investment: 0,
         };
     }
 
@@ -184,6 +190,7 @@ pub struct MonthlySummary {
     pub sales_revenue: i64,
     pub tribute: i64,
     pub daily_expense: i64,
+    pub facility_investment: i64,
 }
 
 impl MonthlySummary {
@@ -192,7 +199,7 @@ impl MonthlySummary {
     }
 
     pub const fn total_expense(&self) -> i64 {
-        self.tribute + self.daily_expense
+        self.tribute + self.daily_expense + self.facility_investment
     }
 
     pub const fn net(&self) -> i64 {
@@ -224,6 +231,7 @@ pub fn build_monthly_summaries(entries: &[LedgerEntry]) -> Vec<MonthlySummary> {
                 LedgerKind::SalesRevenue => s.sales_revenue += entry.amount,
                 LedgerKind::Tribute => s.tribute += entry.amount,
                 LedgerKind::DailyExpense => s.daily_expense += entry.amount,
+                LedgerKind::FacilityInvestment => s.facility_investment += entry.amount,
             }
         }
     }

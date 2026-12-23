@@ -78,6 +78,7 @@ pub fn render(ui: &mut egui::Ui, state: &GameState) {
                             ui.strong("収入計");
                             ui.strong("固定経費");
                             ui.strong("上納金");
+                            ui.strong("設備投資");
                             ui.strong("支出計");
                             ui.strong("純損益");
                             ui.end_row();
@@ -100,6 +101,10 @@ pub fn render(ui: &mut egui::Ui, state: &GameState) {
                                 ui.colored_label(
                                     egui::Color32::from_rgb(255, 160, 80),
                                     format!("-{} G", s.tribute),
+                                );
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(220, 140, 100),
+                                    format!("-{} G", s.facility_investment),
                                 );
                                 ui.strong(format!("-{} G", s.total_expense()));
 
@@ -137,6 +142,10 @@ pub fn render(ui: &mut egui::Ui, state: &GameState) {
                     (LedgerKind::SalesRevenue, breakdown.sales_revenue),
                     (LedgerKind::DailyExpense, breakdown.daily_expense),
                     (LedgerKind::Tribute, breakdown.tribute),
+                    (
+                        LedgerKind::FacilityInvestment,
+                        breakdown.facility_investment,
+                    ),
                 ];
 
                 for (kind, amount) in breakdown_items {
@@ -153,6 +162,7 @@ pub fn render(ui: &mut egui::Ui, state: &GameState) {
                         }
                         LedgerKind::DailyExpense => egui::Color32::from_rgb(255, 120, 120),
                         LedgerKind::Tribute => egui::Color32::from_rgb(255, 160, 80),
+                        LedgerKind::FacilityInvestment => egui::Color32::from_rgb(220, 140, 100),
                     };
                     ui.colored_label(color, format!("{sign}{amount} G"));
                     ui.end_row();

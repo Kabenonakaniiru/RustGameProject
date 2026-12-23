@@ -1,4 +1,4 @@
-use crate::core::{SAVE_SLOT_COUNT, SaveSlotInfo, SaveSlotStatus};
+use crate::core::{MetaState, SAVE_SLOT_COUNT, SaveSlotInfo, SaveSlotStatus};
 use eframe::egui;
 
 /// タイトル画面から返されるアクション
@@ -20,7 +20,7 @@ pub enum SlotSelectAction {
 }
 
 /// タイトル画面を描画し、選択されたアクションを返す
-pub fn render_title(ui: &mut egui::Ui, has_save_data: bool) -> TitleAction {
+pub fn render_title(ui: &mut egui::Ui, has_save_data: bool, meta: &MetaState) -> TitleAction {
     let mut action = TitleAction::None;
 
     ui.vertical_centered(|ui| {
@@ -79,6 +79,41 @@ pub fn render_title(ui: &mut egui::Ui, has_save_data: bool) -> TitleAction {
 
         ui.add_space(40.0);
 
+        ui.label(format!(
+            "周回戦績: {}周目・最高ランク {}・殿堂 {}名",
+            meta.playthrough_count,
+            meta.highest_guild_rank,
+            meta.hall_of_fame.len()
+        ));
+        if !meta.unlocked_blueprints.is_empty() {
+            ui.label(format!(
+                "アンロック図面: {}",
+                meta.unlocked_blueprints.join("・")
+            ));
+            ui.collapsing("周回特典の内容", |ui| {
+                for blueprint in &meta.unlocked_blueprints {
+                    let description = match blueprint.as_str() {
+                        "本拠点拡張図面" => "次回以降、本拠点レベルが+1",
+                        "訓練所拡張図面" => "次回以降、訓練所レベルが+1",
+                        "倉庫拡張図面" => "次回以降、倉庫レベルが+1",
+                        "殿堂拡張図面" => "殿堂記録10件達成で倉庫レベルが+1",
+                        _ => "追加効果は未定義",
+                    };
+                    ui.label(format!("・{blueprint}: {description}"));
+                }
+            });
+        }
+        if !meta.hall_of_fame.is_empty() {
+            ui.collapsing("歴代殿堂", |ui| {
+                for entry in &meta.hall_of_fame {
+                    ui.label(format!(
+                        "・{}（{}・{}歳・{}）",
+                        entry.name, entry.final_rank, entry.age, entry.reason
+                    ));
+                }
+            });
+        }
+
         // フッターコピーライト等
         ui.label(
             egui::RichText::new("© Adventurer's Guild Management Sim")
@@ -91,8 +126,8 @@ pub fn render_title(ui: &mut egui::Ui, has_save_data: bool) -> TitleAction {
 }
 
 /// 旧互換シグネチャ（内部的に render_title を呼ぶ）
-pub fn render(ui: &mut egui::Ui, has_save_data: bool) -> TitleAction {
-    render_title(ui, has_save_data)
+pub fn render(ui: &mut egui::Ui, has_save_data: bool, meta: &MetaState) -> TitleAction {
+    render_title(ui, has_save_data, meta)
 }
 
 // ─── スロット選択 UI ─────────────────────────────────────────────

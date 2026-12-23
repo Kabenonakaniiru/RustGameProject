@@ -36,6 +36,8 @@ pub struct MetaState {
     pub highest_guild_rank: String,
     pub hall_of_fame: Vec<HallOfFameAdventurer>,
     pub unlocked_blueprints: Vec<String>, // アンロックされた道場秘伝や施設
+    #[serde(default)]
+    pub finalized_run_seeds: Vec<u64>,
 }
 
 impl MetaState {
@@ -45,11 +47,50 @@ impl MetaState {
             highest_guild_rank: "F".to_string(),
             hall_of_fame: Vec::new(),
             unlocked_blueprints: Vec::new(),
+            finalized_run_seeds: Vec::new(),
         }
     }
 
     /// 殿堂への登録
     pub fn record_adventurer(&mut self, entry: HallOfFameAdventurer) {
-        self.hall_of_fame.push(entry);
+        if !self.hall_of_fame.iter().any(|existing| {
+            existing.adventurer_id == entry.adventurer_id
+                && existing.recorded_day == entry.recorded_day
+                && existing.reason == entry.reason
+        }) {
+            self.hall_of_fame.push(entry);
+        }
+    }
+
+    pub fn record_highest_rank(&mut self, rank: &str) {
+        if guild_rank_value(rank) > guild_rank_value(&self.highest_guild_rank) {
+            self.highest_guild_rank = rank.to_string();
+        }
+    }
+
+    pub fn unlock_blueprint(&mut self, blueprint: impl Into<String>) {
+        let blueprint = blueprint.into();
+        if !self.unlocked_blueprints.contains(&blueprint) {
+            self.unlocked_blueprints.push(blueprint);
+        }
+    }
+
+    pub fn record_playthrough_end(&mut self, run_seed: u64) {
+        if !self.finalized_run_seeds.contains(&run_seed) {
+            self.finalized_run_seeds.push(run_seed);
+            self.playthrough_count = self.playthrough_count.saturating_add(1);
+        }
+    }
+}
+
+const fn guild_rank_value(rank: &str) -> u32 {
+    match rank.as_bytes() {
+        [b'S'] => 6,
+        [b'A'] => 5,
+        [b'B'] => 4,
+        [b'C'] => 3,
+        [b'D'] => 2,
+        [b'E'] => 1,
+        _ => 0,
     }
 }

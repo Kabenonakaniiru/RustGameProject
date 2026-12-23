@@ -26,7 +26,16 @@ impl Party {
 
     /// メンバー追加（最大10人制限）
     pub fn add_member(&mut self, adventurer_id: u64) -> Result<(), &'static str> {
-        if self.member_ids.len() >= MAX_PARTY_MEMBERS {
+        self.add_member_with_limit(adventurer_id, MAX_PARTY_MEMBERS)
+    }
+
+    /// メンバー上限を指定して追加する。
+    pub fn add_member_with_limit(
+        &mut self,
+        adventurer_id: u64,
+        member_limit: usize,
+    ) -> Result<(), &'static str> {
+        if self.member_ids.len() >= member_limit {
             return Err("パーティの最大人数（10名）に達しています");
         }
         if self.member_ids.contains(&adventurer_id) {

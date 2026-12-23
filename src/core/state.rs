@@ -15,7 +15,7 @@ use super::finance::{
 };
 use super::guild_rank::{GuildRank, PromotionRequirement};
 use super::inventory::{
-    InventoryItem, InventoryValuation, MarketTrend, add_or_merge_inventory_item,
+    InventoryItem, InventoryValuation, MarketTrend, add_or_merge_inventory_item_with_capacity,
     category_multiplier, default_market_multipliers, evaluate_inventory,
     fluctuate_market_multipliers,
 };
@@ -196,9 +196,10 @@ impl LocationProfile {
             let variance = f64::from(rng.gen_range(90..=115)) / 100.0;
             let buy = ((base_buy as f64) * variance).round() as i64;
             let market = ((base_market as f64) * variance).round() as i64;
-            add_or_merge_inventory_item(
+            add_or_merge_inventory_item_with_capacity(
                 &mut items,
                 InventoryItem::new(name, category, count, buy.max(5), market.max(buy + 10)),
+                40,
             );
         }
         items
@@ -337,7 +338,7 @@ impl GameState {
                 self.gold += amount;
                 self.total_sales_revenue += amount;
             }
-            LedgerKind::Tribute | LedgerKind::DailyExpense => {
+            LedgerKind::Tribute | LedgerKind::DailyExpense | LedgerKind::FacilityInvestment => {
                 self.gold -= amount;
                 self.total_expenses += amount;
             }
@@ -668,7 +669,7 @@ impl GameState {
         if self.gold < cost {
             return Err("拡張費用が不足しています");
         }
-        self.record_transaction(LedgerKind::DailyExpense, cost);
+        self.record_transaction(LedgerKind::FacilityInvestment, cost);
         match facility {
             FacilityType::Headquarters => self.facility_levels.headquarters += 1,
             FacilityType::TrainingDojo => self.facility_levels.training_dojo += 1,
@@ -968,7 +969,14 @@ impl GameState {
             let mut loot_items = Vec::new();
             for item in resolution.loot_items {
                 loot_items.push(item.name.clone());
-                add_or_merge_inventory_item(&mut self.inventory, item);
+                let warehouse_capacity = self.warehouse_capacity();
+                if !add_or_merge_inventory_item_with_capacity(
+                    &mut self.inventory,
+                    item,
+                    warehouse_capacity,
+                ) {
+                    self.add_log("【倉庫満杯】倉庫容量を超える戦利品は入庫できませんでした。");
+                }
             }
 
             // ログ記録
@@ -1303,7 +1311,7 @@ impl GameState {
         if party.member_ids.len() >= member_limit {
             return Err("部隊の最大人数に達しています");
         }
-        party.add_member(adventurer_id)?;
+        party.add_member_with_limit(adventurer_id, member_limit)?;
         let party_name = party.name.clone();
 
         self.add_log(format!(

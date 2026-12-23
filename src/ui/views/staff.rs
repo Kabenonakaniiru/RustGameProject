@@ -87,12 +87,20 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
                 ui.strong("職員名");
                 ui.strong("役職");
                 ui.strong("日給");
+                ui.strong("実効");
                 ui.end_row();
 
                 for staff in &state.staff_list {
                     ui.label(&staff.name);
                     ui.label(&staff.role);
                     ui.label(format!("{} G / 日", staff.salary));
+                    let effect = match staff.role_kind() {
+                        crate::core::StaffRole::Reception => "クエスト枠 +2・志願確率 +10%",
+                        crate::core::StaffRole::Appraiser => "売却額 +5%",
+                        crate::core::StaffRole::Accountant => "固定費・上納金を最大20%・30%軽減",
+                        crate::core::StaffRole::Other => "ギルド効果なし",
+                    };
+                    ui.label(effect);
                     if ui.small_button("解雇").clicked()
                         && let Some(index) =
                             state.staff_list.iter().position(|s| s.name == staff.name)

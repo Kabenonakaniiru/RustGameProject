@@ -321,6 +321,37 @@ fn test_long_term_economic_progression_simulation() {
 }
 
 #[test]
+fn test_real_play_loop_economic_progression_and_promotion() {
+    let mut state = GameState::new_default();
+    state.gold = 10_000;
+    state.reputation = 50;
+    for faction in ClientFaction::ALL {
+        state.faction_trust.insert(faction, 25);
+    }
+
+    assert!(!state.quests.is_empty());
+    assert!(!state.parties.is_empty());
+    let party_id = state.parties[0].id;
+    state.quests[0].days_remaining = 1;
+    state
+        .dispatch_quest_party(0, party_id)
+        .expect("クエストを派遣できる");
+    state.advance_day();
+
+    assert!(state.total_quests_completed >= 1);
+    assert!(!state.latest_quest_reports.is_empty());
+    let sold = state.sell_all_items();
+    assert!(sold >= 0);
+
+    for _ in 1..=29 {
+        state.advance_day();
+    }
+    assert!(state.day >= 30);
+    assert!(state.audit.recent_history().next().is_some());
+    state.check_promotion();
+}
+
+#[test]
 fn test_atomic_save_roundtrip_and_corrupt_slot_detection() {
     let temp_dir = std::env::temp_dir();
     let save_path = temp_dir.join("test_atomic_save_slot.json");
@@ -337,4 +368,114 @@ fn test_atomic_save_roundtrip_and_corrupt_slot_detection() {
     std::fs::write(&save_path, "{ broken json").expect("破損データを作成できる");
     assert!(load_game(&save_path).is_err());
     let _ = std::fs::remove_file(save_path);
+}
+
+#[test]
+fn test_save_replace_failure_keeps_existing_save() {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let temp_dir = std::env::temp_dir();
+    let target = temp_dir.join(format!("test_replace_target_{nonce}.json"));
+    let temp = temp_dir.join(format!("test_replace_temp_{nonce}.json"));
+    std::fs::write(&target, b"existing save").expect("既存保存を作成できる");
+    std::fs::write(&temp, b"new save").expect("一時保存を作成できる");
+
+    let error = replace_save_file_with(&temp, &target, |_temp, _target| {
+        Err(std::io::Error::other("simulated replace failure"))
+    })
+    .expect_err("置換失敗を返す");
+    assert!(error.to_string().contains("simulated replace failure"));
+    assert_eq!(
+        std::fs::read(&target).expect("既存保存を読込できる"),
+        b"existing save"
+    );
+
+    let _ = std::fs::remove_file(&temp);
+    let _ = std::fs::remove_file(&target);
+    if let Ok(entries) = std::fs::read_dir(&temp_dir) {
+        for entry in entries.flatten() {
+            if entry
+                .file_name()
+                .to_string_lossy()
+                .contains(&format!("test_replace_target_{nonce}"))
+                && entry.path() != target
+            {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
+#[test]
+fn test_save_temp_write_and_directory_creation_failures() {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let temp_dir = std::env::temp_dir();
+    let parent_file = temp_dir.join(format!("test_save_parent_{nonce}"));
+    std::fs::write(&parent_file, b"not a directory").expect("親テストファイルを作成できる");
+    let target = parent_file.join("slot01.json");
+    let state = GameState::new_default();
+
+    assert!(save_game(&state, &target).is_err());
+    assert_eq!(
+        std::fs::read(&parent_file).expect("既存の親ファイルを読込できる"),
+        b"not a directory"
+    );
+    let _ = std::fs::remove_file(parent_file);
+}
+
+#[test]
+fn test_corrupted_slot_is_listed_and_deleted_as_empty() {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let dir = std::env::temp_dir().join(format!("test_save_slots_{nonce}"));
+    std::fs::create_dir_all(&dir).expect("テスト用セーブディレクトリを作成できる");
+    let corrupted = slot_file_path_in_dir(&dir, 2);
+    std::fs::write(&corrupted, b"{ broken json").expect("破損スロットを作成できる");
+
+    let slots = list_save_slots_in_dir(&dir);
+    assert_eq!(slots.len(), 1);
+    assert_eq!(slots[0].slot, 2);
+    assert_eq!(slots[0].status, SaveSlotStatus::Corrupted);
+
+    delete_save_slot_in_dir(2, &dir).expect("破損スロットを削除できる");
+    assert!(list_save_slots_in_dir(&dir).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn test_meta_save_load_and_duplicate_hall_of_fame() {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let path = std::env::temp_dir().join(format!("test_meta_{nonce}.json"));
+    let mut meta = MetaState::new();
+    meta.record_highest_rank("A");
+    let entry = HallOfFameAdventurer {
+        adventurer_id: 7,
+        name: "テスト冒険者".to_string(),
+        final_rank: "A".to_string(),
+        age: 42,
+        completed_quests: 8,
+        primary_role: "剣士".to_string(),
+        reason: "名誉引退".to_string(),
+        recorded_day: 300,
+    };
+    meta.record_adventurer(entry.clone());
+    meta.record_adventurer(entry);
+    meta.unlock_blueprint("倉庫拡張図面");
+    meta.unlock_blueprint("倉庫拡張図面");
+    meta.record_playthrough_end(12345);
+    meta.record_playthrough_end(12345);
+    assert_eq!(meta.playthrough_count, 2);
+
+    save_meta(&meta, &path).expect("Metaを保存できる");
+    let loaded = load_meta(&path).expect("Metaを読込できる");
+    assert_eq!(loaded.highest_guild_rank, "A");
+    assert_eq!(loaded.hall_of_fame.len(), 1);
+    assert_eq!(loaded.unlocked_blueprints.len(), 1);
+    let _ = std::fs::remove_file(path);
 }

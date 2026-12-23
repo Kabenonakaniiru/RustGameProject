@@ -200,8 +200,17 @@ pub fn evaluate_inventory<S: std::hash::BuildHasher>(
 
 /// 在庫へアイテムを入庫する（同一品名・同一カテゴリが既存なら数量合算＆加重平均単価でスタック統合）
 pub fn add_or_merge_inventory_item(inventory: &mut Vec<InventoryItem>, item: InventoryItem) {
+    add_or_merge_inventory_item_with_capacity(inventory, item, usize::MAX);
+}
+
+/// 倉庫スタック枠を考慮してアイテムを入庫する。
+pub fn add_or_merge_inventory_item_with_capacity(
+    inventory: &mut Vec<InventoryItem>,
+    item: InventoryItem,
+    capacity: usize,
+) -> bool {
     if item.count == 0 {
-        return;
+        return true;
     }
 
     if let Some(existing) = inventory
@@ -223,9 +232,13 @@ pub fn add_or_merge_inventory_item(inventory: &mut Vec<InventoryItem>, item: Inv
         existing.count = existing.count.saturating_add(item.count);
         existing.buy_price = avg_buy.max(1);
         existing.market_price = avg_market.max(1);
-    } else {
-        inventory.push(item);
+        return true;
     }
+    if inventory.len() >= capacity {
+        return false;
+    }
+    inventory.push(item);
+    true
 }
 
 #[cfg(test)]

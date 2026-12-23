@@ -111,37 +111,6 @@ pub fn render(
 
                 ui.add_space(8.0);
 
-                // ─── 2. 音響・サウンド設定（将来拡張用スロット）───────────
-                ui.group(|ui| {
-                    ui.horizontal(|ui| {
-                        ui.heading("🔊 音響設定");
-                        ui.colored_label(
-                            egui::Color32::from_rgb(150, 150, 150),
-                            "（将来のBGM/SE実装時に有効化）",
-                        );
-                    });
-                    ui.separator();
-
-                    ui.horizontal(|ui| {
-                        ui.label("BGM 音量: ");
-                        let muted = settings.is_muted;
-                        ui.add_enabled(
-                            !muted,
-                            egui::Slider::new(&mut settings.bgm_volume, 0..=100).suffix("%"),
-                        );
-                    });
-
-                    ui.horizontal(|ui| {
-                        ui.label("SE 音量:   ");
-                        let muted = settings.is_muted;
-                        ui.add_enabled(
-                            !muted,
-                            egui::Slider::new(&mut settings.se_volume, 0..=100).suffix("%"),
-                        );
-                    });
-
-                    ui.checkbox(&mut settings.is_muted, "🔇 サウンドをミュート（消音）");
-                });
 
                 ui.add_space(8.0);
 

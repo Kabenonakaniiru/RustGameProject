@@ -2,6 +2,24 @@ use super::*;
 use crate::core::inventory;
 
 #[test]
+fn test_inventory_capacity_rejects_new_stack_but_merges_existing() {
+    let mut inventory = vec![InventoryItem::new("ゴブリンの爪", "魔物部位", 2, 20, 50)];
+    assert!(inventory::add_or_merge_inventory_item_with_capacity(
+        &mut inventory,
+        InventoryItem::new("ゴブリンの爪", "魔物部位", 3, 30, 70),
+        1,
+    ));
+    assert_eq!(inventory[0].count, 5);
+
+    assert!(!inventory::add_or_merge_inventory_item_with_capacity(
+        &mut inventory,
+        InventoryItem::new("魔石", "魔導素材", 1, 20, 40),
+        1,
+    ));
+    assert_eq!(inventory.len(), 1);
+}
+
+#[test]
 fn test_sell_single_and_all_items() {
     let mut state = GameState::new_default();
     state.staff_list.clear();
