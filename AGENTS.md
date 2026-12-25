@@ -59,7 +59,7 @@ src/
     └── views/           # 各タブ画面（overview, quests, adventurers, market, staff, finance, training, setup, title_screen）
 docs/
 ├── CHANGELOG.md         # 過去フェーズの実装履歴アーカイブ
-└── ROADMAP.md           # 今後の優先タスク・細粒度作業計画（Phase A〜F）
+└── ROADMAP.md           # 現在の優先タスク・リリース計画
 ```
 
 ---
@@ -83,10 +83,10 @@ docs/
 * 過去フェーズ（Phase 1〜3・Phase A完了分）の詳細履歴は [docs/CHANGELOG.md](file:///workspaces/rust_game_project/docs/CHANGELOG.md) を参照。
 * **Unit テスト**: 79件全パス状態（2026-12-26 確認）。
 
-### 次回作業予定（最優先方針：ダミーデータ・未接続箇所の置換）
+### 次回作業予定（Phase H：リリース版完成ゲート）
 * 細粒度の優先タスク一覧は **[docs/ROADMAP.md](file:///workspaces/rust_game_project/docs/ROADMAP.md)** を参照し、原則 **1タスク＝1セッション** で上から順に進めてください。
-* E-1（実プレイ経済バランス検証）、E-3（MetaState永続化・重複記録）、E-4（殿堂・図面引継ぎ）は完了。
-* G-1-1〜G-1-5（実プレイ完遂・リリース品質ゲート）は完了。次の未完了ロードマップタスクがある場合は `next-task.sh` を基準に着手する。
+* 大目標は、完全オフラインで開始・経営・決着・周回・再起動まで安定して完遂できる正式リリース版です。
+* 次は **H-1a（プレイフロー棚卸し）**。未完了タスクは `next-task.sh` で確認してください。
 
 ---
 
