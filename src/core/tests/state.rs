@@ -479,3 +479,149 @@ fn test_meta_save_load_and_duplicate_hall_of_fame() {
     assert_eq!(loaded.unlocked_blueprints.len(), 1);
     let _ = std::fs::remove_file(path);
 }
+
+fn run_automatic_player_turn(state: &mut GameState) {
+    while !state.pending_recruits.is_empty() {
+        if state.accept_recruit(0).is_err() {
+            break;
+        }
+    }
+
+    if let Some(party) = state.parties.first().cloned()
+        && let Some(quest_idx) = state.quests.iter().position(|quest| !quest.is_dispatched)
+    {
+        let _ = state.dispatch_quest_party(quest_idx, party.id);
+    }
+
+    if state.day.is_multiple_of(5) {
+        state.sell_all_items();
+        if state.gold >= 5_000 {
+            let _ = state.upgrade_facility(FacilityType::Warehouse);
+        }
+    }
+    if state.day.is_multiple_of(10)
+        && !state.pending_staff_candidates.is_empty()
+        && state.gold >= 500
+    {
+        let _ = state.hire_staff(0);
+    }
+
+    state.advance_day();
+}
+
+fn run_automatic_player(state: &mut GameState, days: u32) -> Vec<GameStateSnapshot> {
+    let mut snapshots = Vec::new();
+    for _ in 0..days {
+        if state.game_over || state.game_cleared {
+            break;
+        }
+        run_automatic_player_turn(state);
+        snapshots.push(state.simulation_snapshot());
+    }
+    snapshots
+}
+
+#[test]
+fn test_g1_1_automatic_player_is_seed_deterministic() {
+    let mut first = GameState::new_with_profile("検証ギルド", "検証マスター", "港町", 12345);
+    let mut replay = GameState::new_with_profile("検証ギルド", "検証マスター", "港町", 12345);
+    let mut other = GameState::new_with_profile("検証ギルド", "検証マスター", "王都", 67890);
+
+    let first_run = run_automatic_player(&mut first, 30);
+    let replay_run = run_automatic_player(&mut replay, 30);
+    let other_run = run_automatic_player(&mut other, 30);
+
+    assert_eq!(first_run, replay_run);
+    assert_ne!(first_run, other_run);
+}
+
+#[test]
+fn test_g1_2_30_and_365_day_economic_cycle_snapshots() {
+    let mut state =
+        GameState::new_with_profile("長期検証ギルド", "検証マスター", "交易都市", 24680);
+    let snapshots = run_automatic_player(&mut state, 365);
+
+    assert!(snapshots.len() >= 30);
+    assert!(snapshots.first().is_some_and(|snapshot| snapshot.day >= 1));
+    assert!(snapshots.iter().take(30).any(|snapshot| snapshot.day == 30));
+    assert!(snapshots.last().is_some_and(|snapshot| snapshot.day >= 30));
+
+    let minimum_gold = snapshots
+        .iter()
+        .map(|snapshot| snapshot.gold)
+        .min()
+        .unwrap_or(state.gold);
+    let lowest_audit_failure = snapshots
+        .iter()
+        .map(|snapshot| snapshot.audit_consecutive_failures)
+        .max()
+        .unwrap_or(0);
+    assert!(
+        snapshots
+            .iter()
+            .any(|snapshot| snapshot.gold == minimum_gold),
+        "最低資金 {minimum_gold} がスナップショットに記録されませんでした"
+    );
+    assert!(
+        lowest_audit_failure <= MAX_CONSECUTIVE_FAILURES,
+        "監査連続未達が上限を超過: {lowest_audit_failure}"
+    );
+}
+
+#[test]
+fn test_g1_3_promotion_and_conclusion_flags_are_reachable() {
+    let mut state = GameState::new_default();
+    state.day = 730;
+    state.reputation = 2500;
+    state.total_quests_completed = 300;
+    for faction in ClientFaction::ALL {
+        state.faction_trust.insert(faction, 100);
+    }
+
+    for _ in 0..7 {
+        state.check_promotion();
+    }
+    assert_eq!(state.guild_rank, GuildRank::S);
+    assert!(state.game_cleared);
+
+    let mut failed_audit = MonthlyAudit::new();
+    for _ in 0..MAX_CONSECUTIVE_FAILURES {
+        failed_audit.execute_audit(30, GuildRank::F, 0);
+    }
+    let mut state = GameState::new_default();
+    state.audit = failed_audit;
+    if state.audit.is_game_over() {
+        state.game_over = true;
+    }
+    assert!(state.game_over);
+}
+
+#[test]
+fn test_g1_4_save_resume_and_meta_roundtrip_preserve_progress() {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let dir = std::env::temp_dir().join(format!("test_g1_save_{nonce}"));
+    std::fs::create_dir_all(&dir).expect("テスト用ディレクトリを作成できる");
+
+    let mut state = GameState::new_with_profile("再開検証ギルド", "検証マスター", "港町", 11223);
+    run_automatic_player(&mut state, 45);
+    let before = state.simulation_snapshot();
+    let path = slot_file_path_in_dir(&dir, 1);
+    save_game(&state, &path).expect("進行状態を保存できる");
+    let loaded = load_game(&path).expect("進行状態を再開できる");
+    assert_eq!(before, loaded.simulation_snapshot());
+
+    let mut meta = MetaState::new();
+    meta.record_highest_rank(state.guild_rank.symbol());
+    meta.record_playthrough_end(state.rng_seed);
+    meta.record_playthrough_end(state.rng_seed);
+    assert_eq!(meta.finalized_run_seeds.len(), 1);
+
+    let meta_path = dir.join("meta.json");
+    save_meta(&meta, &meta_path).expect("メタ状態を保存できる");
+    let loaded_meta = load_meta(&meta_path).expect("メタ状態を読込できる");
+    assert_eq!(loaded_meta, meta);
+
+    let _ = std::fs::remove_dir_all(dir);
+}

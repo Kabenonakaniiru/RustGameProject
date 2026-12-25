@@ -24,7 +24,7 @@ pub use party::{MAX_PARTY_MEMBERS, Party};
 pub use quest::{
     ClientFaction, Quest, QuestDifficulty, QuestOutcomeType, QuestReport, QuestResolution,
 };
-pub use state::{FacilityLevels, FacilityType, GameState, LocationProfile};
+pub use state::{FacilityLevels, FacilityType, GameState, GameStateSnapshot, LocationProfile};
 pub use training::{Instructor, TrainingDojo};
 
 use std::fs::File;

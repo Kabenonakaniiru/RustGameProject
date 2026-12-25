@@ -28,6 +28,23 @@ use super::training::TrainingDojo;
 
 pub const DAYS_PER_YEAR: u32 = 365;
 
+/// 自動プレイや進行テストで共有する、主要進行状態のスナップショット。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameStateSnapshot {
+    pub day: u32,
+    pub gold: i64,
+    pub guild_rank: GuildRank,
+    pub reputation: u32,
+    pub total_quests_completed: u32,
+    pub audit_consecutive_failures: u32,
+    pub inventory_count: usize,
+    pub facility_levels: (u32, u32, u32),
+    pub party_count: usize,
+    pub staff_count: usize,
+    pub game_over: bool,
+    pub game_cleared: bool,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct FacilityLevels {
     #[serde(default = "default_facility_level")]
@@ -324,6 +341,29 @@ impl Default for GameState {
 }
 
 impl GameState {
+    /// 日次経済・進行ゲートで使用する主要状態のスナップショットを返す。
+    #[must_use]
+    pub const fn simulation_snapshot(&self) -> GameStateSnapshot {
+        GameStateSnapshot {
+            day: self.day,
+            gold: self.gold,
+            guild_rank: self.guild_rank,
+            reputation: self.reputation,
+            total_quests_completed: self.total_quests_completed,
+            audit_consecutive_failures: self.audit.consecutive_failures,
+            inventory_count: self.inventory.len(),
+            facility_levels: (
+                self.facility_levels.headquarters,
+                self.facility_levels.training_dojo,
+                self.facility_levels.warehouse,
+            ),
+            party_count: self.parties.len(),
+            staff_count: self.staff_list.len(),
+            game_over: self.game_over,
+            game_cleared: self.game_cleared,
+        }
+    }
+
     pub const fn acknowledge_new_quests(&mut self) {
         self.unconfirmed_new_quests = 0;
     }
