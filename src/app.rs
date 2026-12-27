@@ -33,6 +33,7 @@ pub struct GuildApp {
     /// 上書き確認待ちのスロット番号
     pub pending_overwrite_slot: Option<usize>,
     pub meta: MetaState,
+    pub meta_synced_for_current_result: bool,
 }
 
 impl Default for GuildApp {
@@ -66,6 +67,7 @@ impl GuildApp {
             save_slots: Vec::new(),
             pending_overwrite_slot: None,
             meta,
+            meta_synced_for_current_result: false,
         }
     }
 
@@ -114,6 +116,7 @@ impl GuildApp {
         }
         self.current_slot = slot;
         self.current_tab = Tab::GuildOverview;
+        self.meta_synced_for_current_result = false;
         self.status_message = Some(format!(
             "🏰 ギルド『{}』が開業しました！",
             self.state.guild_name
@@ -189,6 +192,7 @@ impl GuildApp {
             Ok(loaded_state) => {
                 self.state = loaded_state;
                 self.current_slot = slot;
+                self.meta_synced_for_current_result = false;
                 self.phase = AppPhase::InGame;
                 let msg = format!("📂 スロット{slot}から読み込みました");
                 self.state.add_log(&msg);
@@ -516,7 +520,10 @@ impl eframe::App for GuildApp {
                 // 4. セントラルパネル（選択中タブの詳細画面、縦横スクロール追従）
                 egui::CentralPanel::default().show(ui, |ui| {
                     if self.state.game_over || self.state.game_cleared {
-                        self.sync_meta_from_state();
+                        if !self.meta_synced_for_current_result {
+                            self.sync_meta_from_state();
+                            self.meta_synced_for_current_result = true;
+                        }
                         if views::overview::render_result(ui, &self.state) {
                             self.phase = AppPhase::TitleScreen;
                         }

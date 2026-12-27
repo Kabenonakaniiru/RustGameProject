@@ -97,6 +97,27 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
     ui.group(|ui| {
         ui.heading("💰 財務ハイライト");
         ui.label(format!("現在の手元資金: {} G", state.gold));
+        let daily_expense = state.daily_total_expenses();
+        ui.label(format!(
+            "次回監査予定上納金: {} G",
+            state.guild_rank.monthly_tribute()
+        ));
+        ui.label(format!("日次固定支出: {daily_expense} G/日"));
+        if daily_expense > 0 {
+            let runway = state.gold / daily_expense;
+            ui.colored_label(
+                if runway >= 30 {
+                    egui::Color32::from_rgb(100, 220, 100)
+                } else if runway >= 7 {
+                    egui::Color32::from_rgb(255, 190, 80)
+                } else {
+                    egui::Color32::from_rgb(255, 100, 100)
+                },
+                format!("固定経費の資金余力: 約 {runway} 日分"),
+            );
+        } else {
+            ui.label("固定経費は現在発生していません。");
+        }
         ui.label(format!("累計素材売却益: +{} G", state.total_sales_revenue));
         ui.label(format!("累計仲介手数料: +{} G", state.total_commission));
         ui.label(format!("累計固定支出費: -{} G", state.total_expenses));

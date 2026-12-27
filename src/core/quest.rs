@@ -52,6 +52,18 @@ impl QuestDifficulty {
         }
     }
 
+    pub const fn description(&self) -> &'static str {
+        match self {
+            Self::F => "Fランク（初心者向け）",
+            Self::E => "Eランク（初級）",
+            Self::D => "Dランク（準中級）",
+            Self::C => "Cランク（中級）",
+            Self::B => "Bランク（上級）",
+            Self::A => "Aランク（精鋭向け）",
+            Self::S => "Sランク（伝説級）",
+        }
+    }
+
     /// 要求総合戦闘力・能力スコアの目安
     pub const fn base_target_score(&self) -> u32 {
         match self {
@@ -615,9 +627,66 @@ static CIVILIAN_QUESTS: &[(&str, &str, SkillType)] = &[
 mod tests {
     use super::*;
     use crate::core::adventurer::{Skill, Stats};
+    use crate::core::inventory::MARKET_CATEGORIES;
     use rand::SeedableRng;
     use rand_pcg::Pcg64;
     use std::collections::HashSet;
+
+    #[test]
+    fn test_h5_content_labels_and_market_categories_are_consistent() {
+        for difficulty in [
+            QuestDifficulty::F,
+            QuestDifficulty::E,
+            QuestDifficulty::D,
+            QuestDifficulty::C,
+            QuestDifficulty::B,
+            QuestDifficulty::A,
+            QuestDifficulty::S,
+        ] {
+            assert!(difficulty.description().starts_with(difficulty.name()));
+            assert!(difficulty.base_target_score() > 0);
+        }
+
+        assert!(ClientFaction::Kingdom.name().contains("王"));
+        assert!(ClientFaction::Commerce.name().contains("商業"));
+        assert!(ClientFaction::Civilian.name().contains("地域"));
+        assert!(!QuestOutcomeType::Catastrophe.name().contains("不明"));
+
+        let mut rng = Pcg64::seed_from_u64(2026);
+        for faction in ClientFaction::ALL {
+            for difficulty in [
+                QuestDifficulty::F,
+                QuestDifficulty::D,
+                QuestDifficulty::C,
+                QuestDifficulty::B,
+                QuestDifficulty::S,
+            ] {
+                for skill in [
+                    SkillType::Swordsmanship,
+                    SkillType::Archery,
+                    SkillType::AttackMagic,
+                    SkillType::Scouting,
+                    SkillType::Herbalism,
+                    SkillType::Mining,
+                ] {
+                    let items = generate_quest_loot(
+                        faction,
+                        difficulty,
+                        skill,
+                        QuestOutcomeType::GreatSuccess,
+                        &mut rng,
+                    );
+                    for item in items {
+                        assert!(
+                            MARKET_CATEGORIES.contains(&item.category.as_str()),
+                            "未登録の戦利品カテゴリ: {}",
+                            item.category
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn test_generate_quest_loot_deterministic_and_outcome_variants() {

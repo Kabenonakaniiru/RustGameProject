@@ -97,7 +97,7 @@ pub fn render_title(ui: &mut egui::Ui, has_save_data: bool, meta: &MetaState) ->
                         "訓練所拡張図面" => "次回以降、訓練所レベルが+1",
                         "倉庫拡張図面" => "次回以降、倉庫レベルが+1",
                         "殿堂拡張図面" => "殿堂記録10件達成で倉庫レベルが+1",
-                        _ => "追加効果は未定義",
+                        _ => "未登録の周回特典（次回周回では効果を確認できません）",
                     };
                     ui.label(format!("・{blueprint}: {description}"));
                 }
@@ -142,7 +142,7 @@ fn rank_display_label(rank_str: &str) -> &'static str {
         "B" => "Bランク",
         "A" => "Aランク",
         "S" => "Sランク（クリア！）",
-        _ => "不明",
+        _ => "ランク未設定",
     }
 }
 

@@ -487,10 +487,40 @@ fn run_automatic_player_turn(state: &mut GameState) {
         }
     }
 
-    if let Some(party) = state.parties.first().cloned()
-        && let Some(quest_idx) = state.quests.iter().position(|quest| !quest.is_dispatched)
-    {
-        let _ = state.dispatch_quest_party(quest_idx, party.id);
+    for party_index in 0..state.parties.len() {
+        let party_id = state.parties[party_index].id;
+        if state.is_party_on_quest(party_id) {
+            continue;
+        }
+        if let Some(quest_idx) = state.quests.iter().position(|quest| !quest.is_dispatched) {
+            let _ = state.dispatch_quest_party(quest_idx, party_id);
+        }
+    }
+
+    let assigned_ids: Vec<u64> = state
+        .parties
+        .iter()
+        .flat_map(|party| party.member_ids.iter().copied())
+        .collect();
+    let candidate_ids: Vec<u64> = state
+        .adventurers
+        .iter()
+        .filter(|adventurer| {
+            !assigned_ids.contains(&adventurer.id) && adventurer.status.is_available()
+        })
+        .map(|adventurer| adventurer.id)
+        .collect();
+    for adventurer_id in candidate_ids {
+        if let Some(party) = state.parties.first()
+            && party.member_ids.len() < state.party_member_limit()
+        {
+            let party_id = party.id;
+            let _ = state.add_party_member(party_id, adventurer_id);
+        } else if state.parties.len() < state.party_limit()
+            && let Ok(party_id) = state.create_party(format!("自動部隊{}", state.parties.len() + 1))
+        {
+            let _ = state.add_party_member(party_id, adventurer_id);
+        }
     }
 
     if state.day.is_multiple_of(5) {
@@ -569,6 +599,41 @@ fn test_g1_2_30_and_365_day_economic_cycle_snapshots() {
 }
 
 #[test]
+fn test_h4_multi_seed_365_day_economic_gate() {
+    for (location, seed) in [("王都", 24680), ("港町", 24681), ("辺境の砦", 24682)] {
+        let mut state =
+            GameState::new_with_profile("経済ゲートギルド", "検証マスター", location, seed);
+        let snapshots = run_automatic_player(&mut state, 365);
+
+        assert!(
+            snapshots.last().is_some_and(|snapshot| snapshot.day >= 365),
+            "{location} シード {seed} が365日ゲートに到達しませんでした（最終スナップショット: {:#?}）",
+            snapshots.last()
+        );
+        assert!(
+            !snapshots.iter().any(|snapshot| snapshot.game_over),
+            "{location} シード {seed} がゲームオーバーで終了しました（最終スナップショット: {:#?}）",
+            snapshots.last()
+        );
+        let minimum_gold = snapshots
+            .iter()
+            .map(|snapshot| snapshot.gold)
+            .min()
+            .unwrap_or(state.gold);
+        assert!(
+            minimum_gold >= 0,
+            "{location} シード {seed} の最低資金が許容範囲を下回りました: {minimum_gold}"
+        );
+        assert!(
+            snapshots
+                .iter()
+                .all(|snapshot| snapshot.audit_consecutive_failures <= 2),
+            "{location} シード {seed} の監査連続未達が許容範囲を超過しました"
+        );
+    }
+}
+
+#[test]
 fn test_g1_3_promotion_and_conclusion_flags_are_reachable() {
     let mut state = GameState::new_default();
     state.day = 730;
@@ -584,15 +649,12 @@ fn test_g1_3_promotion_and_conclusion_flags_are_reachable() {
     assert_eq!(state.guild_rank, GuildRank::S);
     assert!(state.game_cleared);
 
-    let mut failed_audit = MonthlyAudit::new();
-    for _ in 0..MAX_CONSECUTIVE_FAILURES {
-        failed_audit.execute_audit(30, GuildRank::F, 0);
-    }
     let mut state = GameState::new_default();
-    state.audit = failed_audit;
-    if state.audit.is_game_over() {
-        state.game_over = true;
-    }
+    state.gold = 0;
+    state.day = 30;
+    state.process_monthly_audit();
+    state.process_monthly_audit();
+    state.process_monthly_audit();
     assert!(state.game_over);
 }
 

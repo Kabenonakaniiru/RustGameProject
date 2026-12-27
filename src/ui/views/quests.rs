@@ -396,7 +396,11 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
             // クエスト情報ヘッダー
             ui.horizontal_wrapped(|ui| {
                 ui.strong(&quest.title);
-                ui.label(format!("【危険度: {}】", quest.difficulty));
+                ui.label(format!(
+                    "【難易度: {} / 推奨戦力目安: {}】",
+                    quest.difficulty.description(),
+                    quest.difficulty.base_target_score()
+                ));
                 ui.colored_label(
                     egui::Color32::from_rgb(140, 200, 255),
                     format!("［{}］", quest.faction.name()),
@@ -422,7 +426,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
                     let party_display = match (&quest.assigned_party_name, leader_name) {
                         (Some(name), Some(leader)) => format!("{name} ［代表: {leader}］"),
                         (Some(name), None) => name.clone(),
-                        _ => "不明".to_string(),
+                        _ => "担当部隊未設定".to_string(),
                     };
 
                     ui.colored_label(
