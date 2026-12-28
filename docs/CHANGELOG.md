@@ -32,6 +32,12 @@
   * `src/core/tests/state.rs` / `src/ui/config.rs`: レガシー設定・Meta、破損・置換失敗時の既存ファイル保全テストを追加。
   * Unit テスト 84件全パス、Clippy ゼロ警告。
 
+* [x] **H-6a: 初回導線と視線誘導の改善（2026-12-29）**:
+  * `src/ui/views/title_screen.rs` / `src/ui/views/setup.rs`: 初回ユーザー向け案内とスロット選択・開業のステップ表示を追加。
+  * `src/ui/views/overview.rs`: 初期状態に応じた「次にやること」案内を追加。
+  * `src/ui/views/adventurers.rs`: 冒険者名簿Grid内で不正な余白・詳細描画を行っていた箇所を修正し、画面パニックを解消。
+  * `.gitignore`: ローカルセーブディレクトリ `saves/` をGit管理対象外に変更。
+
 ## Phase G（2026-12-24）
 
 * [x] **Phase H計画と開発コンテキスト整理（2026-12-26）**:

@@ -95,6 +95,12 @@ pub fn render(ui: &mut egui::Ui, form: &mut SetupForm) -> SetupAction {
                 .strong()
                 .color(egui::Color32::from_rgb(255, 215, 0)),
         );
+        ui.label(
+            egui::RichText::new("ステップ 2/2  ギルドの基本情報を決める")
+                .size(14.0)
+                .strong()
+                .color(egui::Color32::from_rgb(255, 215, 0)),
+        );
 
         ui.add_space(8.0);
         ui.label(

@@ -43,6 +43,17 @@ pub fn render_title(ui: &mut egui::Ui, has_save_data: bool, meta: &MetaState) ->
 
         ui.add_space(60.0);
 
+        ui.group(|ui| {
+            ui.vertical_centered(|ui| {
+                ui.strong("はじめての方へ");
+                ui.label(
+                    "初めてなら「新規開業」から、ギルド名・マスター名・拠点を設定してください。",
+                );
+            });
+        });
+
+        ui.add_space(16.0);
+
         // メニューボタン群
         let button_width = 280.0;
         let button_height = 46.0;
@@ -176,6 +187,16 @@ fn render_slot_select_inner(
                 .size(26.0)
                 .strong()
                 .color(egui::Color32::from_rgb(255, 215, 0)),
+        );
+        ui.label(
+            egui::RichText::new(if is_new_game {
+                "ステップ 1/2  保存先を選ぶ"
+            } else {
+                "ギルドデータを選ぶ"
+            })
+            .size(14.0)
+            .strong()
+            .color(egui::Color32::from_rgb(255, 215, 0)),
         );
 
         ui.add_space(8.0);

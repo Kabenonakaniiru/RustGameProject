@@ -38,6 +38,14 @@ pub fn render(ui: &mut egui::Ui, state: &mut GameState) {
     ui.heading("🏛 ギルド基本情報・執務室");
     ui.separator();
 
+    ui.group(|ui| {
+        ui.heading("🧭 次にやること");
+        let (tab_name, guidance) = first_action_guidance(state);
+        ui.strong(format!("まずは「{tab_name}」へ"));
+        ui.label(guidance);
+    });
+    ui.add_space(12.0);
+
     let available_width = ui.available_width();
     let is_wide = available_width >= 700.0;
 
@@ -169,6 +177,31 @@ fn render_faction_trust(ui: &mut egui::Ui, state: &GameState) {
         };
         ui.colored_label(color, format!("{}: {} pt", faction.name(), trust));
     }
+}
+
+const fn first_action_guidance(state: &GameState) -> (&'static str, &'static str) {
+    if !state.pending_recruits.is_empty() {
+        return (
+            "⚔ 冒険者管理",
+            "志願者が待機しています。候補を確認して採用し、ギルドの活動を始めましょう。",
+        );
+    }
+    if state.parties.is_empty() {
+        return (
+            "📋 受付・クエスト派遣",
+            "部隊を作成し、所属冒険者を配属してからクエストへ派遣します。",
+        );
+    }
+    if state.quests.is_empty() {
+        return (
+            "📋 受付・クエスト派遣",
+            "依頼ボードを確認して、部隊に合ったクエストを選びます。",
+        );
+    }
+    (
+        "📋 受付・クエスト派遣",
+        "クエストを確認し、推奨戦力を目安に部隊を派遣します。",
+    )
 }
 
 fn render_audit_info(ui: &mut egui::Ui, state: &GameState) {
