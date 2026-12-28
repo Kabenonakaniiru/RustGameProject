@@ -1,5 +1,7 @@
 use eframe::egui;
 use serde::{Deserialize, Serialize};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 /// アプリケーション全体のタイトル
 pub const APP_TITLE: &str = "冒険者ギルド経営シミュレーション";
@@ -34,6 +36,10 @@ pub enum WindowSizePreset {
     FourK,
     /// 任意のカスタム解像度
     Custom(f32, f32),
+}
+
+const fn default_window_preset() -> WindowSizePreset {
+    WindowSizePreset::Auto
 }
 
 impl WindowSizePreset {
@@ -143,21 +149,61 @@ impl WindowSizePreset {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UserSettings {
     /// 選択中のウィンドウサイズプリセット
+    #[serde(default = "default_window_preset")]
     pub window_preset: WindowSizePreset,
     /// フルスクリーン表示フラグ
+    #[serde(default)]
     pub fullscreen: bool,
     /// UIズーム倍率 (0.7 ~ 2.0)
+    #[serde(default = "default_zoom_factor")]
     pub zoom_factor: f32,
 
     // === 将来拡張用設定スロット ===
     /// BGM音量 (0 ~ 100)
+    #[serde(default = "default_bgm_volume")]
     pub bgm_volume: u8,
     /// SE（効果音）音量 (0 ~ 100)
+    #[serde(default = "default_se_volume")]
     pub se_volume: u8,
     /// ミュートフラグ
+    #[serde(default)]
     pub is_muted: bool,
     /// オートセーブ間隔（日数、0で無効）
+    #[serde(default = "default_auto_save_interval_days")]
     pub auto_save_interval_days: u32,
+}
+
+const fn default_zoom_factor() -> f32 {
+    1.0
+}
+
+const fn default_bgm_volume() -> u8 {
+    80
+}
+
+const fn default_se_volume() -> u8 {
+    80
+}
+
+const fn default_auto_save_interval_days() -> u32 {
+    10
+}
+
+#[derive(Debug)]
+pub enum SettingsLoadError {
+    Missing,
+    Read(std::io::Error),
+    Parse(serde_json::Error),
+}
+
+impl std::fmt::Display for SettingsLoadError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Missing => write!(formatter, "設定ファイルが存在しません"),
+            Self::Read(error) => write!(formatter, "設定ファイルの読込に失敗: {error}"),
+            Self::Parse(error) => write!(formatter, "設定ファイルの解析に失敗: {error}"),
+        }
+    }
 }
 
 impl Default for UserSettings {
@@ -194,20 +240,104 @@ impl UserSettings {
     pub fn save_to_file(&self, path: &str) -> Result<(), String> {
         let json = serde_json::to_string_pretty(self)
             .map_err(|e| format!("設定のシリアライズに失敗: {e}"))?;
-        std::fs::write(path, json)
-            .map_err(|e| format!("設定ファイルの書き込みに失敗 ({path}): {e}"))?;
+        save_settings_atomically(path, json.as_bytes())
+            .map_err(|e| format!("設定ファイルの安全保存に失敗 ({path}): {e}"))?;
         Ok(())
     }
 
-    /// ローカルJSONファイルから設定を読み込み（存在しない場合や破損時はデフォルト）
-    pub fn load_from_file_or_default(path: &str) -> Self {
-        if let Ok(content) = std::fs::read_to_string(path)
-            && let Ok(settings) = serde_json::from_str::<Self>(&content)
-        {
-            return settings;
-        }
-        Self::default()
+    pub fn load_from_file(path: &str) -> Result<Self, SettingsLoadError> {
+        let content = match std::fs::read_to_string(path) {
+            Ok(content) => content,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Err(SettingsLoadError::Missing);
+            }
+            Err(error) => return Err(SettingsLoadError::Read(error)),
+        };
+        serde_json::from_str::<Self>(&content).map_err(SettingsLoadError::Parse)
     }
+
+    /// 後方互換用。読み込み失敗時は既定値を返す。
+    pub fn load_from_file_or_default(path: &str) -> Self {
+        Self::load_from_file(path).unwrap_or_default()
+    }
+}
+
+fn save_settings_atomically(path: &str, bytes: &[u8]) -> Result<(), std::io::Error> {
+    let target = Path::new(path);
+    let parent = target
+        .parent()
+        .filter(|value| !value.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(parent)?;
+    let file_name = target
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("user_settings.json");
+    let temp_path: PathBuf = loop {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let candidate = parent.join(format!(".{file_name}.tmp-{nonce}"));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(mut file) => {
+                let write_result = file.write_all(bytes).and_then(|()| file.sync_all());
+                drop(file);
+                if let Err(error) = write_result {
+                    let _ = std::fs::remove_file(candidate);
+                    return Err(error);
+                }
+                break candidate;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    };
+
+    let replace_result = replace_settings_file(&temp_path, target);
+    if let Err(error) = replace_result {
+        let _ = std::fs::remove_file(&temp_path);
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn replace_settings_file(temp_path: &Path, target: &Path) -> Result<(), std::io::Error> {
+    replace_settings_file_with(temp_path, target, |from, to| std::fs::rename(from, to))
+}
+
+fn replace_settings_file_with(
+    temp_path: &Path,
+    target: &Path,
+    replace: impl FnOnce(&Path, &Path) -> Result<(), std::io::Error>,
+) -> Result<(), std::io::Error> {
+    if !target.exists() {
+        return replace(temp_path, target);
+    }
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let backup = target.with_extension(format!(
+        "{}.bak-{nonce}",
+        target
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .unwrap_or("json")
+    ));
+    std::fs::rename(target, &backup)?;
+    if let Err(replace_error) = replace(temp_path, target) {
+        if let Err(rollback_error) = std::fs::rename(&backup, target) {
+            return Err(std::io::Error::other(format!(
+                "{replace_error}; existing settings rollback failed: {rollback_error}"
+            )));
+        }
+        return Err(replace_error);
+    }
+    let _ = std::fs::remove_file(&backup);
+    Ok(())
 }
 
 /// ウィンドウおよびGUI起動設定
@@ -565,11 +695,69 @@ mod tests {
         let test_path = "test_corrupted_settings_tmp.json";
         std::fs::write(test_path, "{ not valid json }}}").expect("write failed");
 
+        assert!(matches!(
+            UserSettings::load_from_file(test_path),
+            Err(SettingsLoadError::Parse(_))
+        ));
         let loaded = UserSettings::load_from_file_or_default(test_path);
         let defaults = UserSettings::default();
         assert_eq!(loaded, defaults);
 
         let _ = std::fs::remove_file(test_path);
+    }
+
+    #[test]
+    fn test_user_settings_missing_and_legacy_json_are_distinguished() {
+        let missing = "test_missing_settings_distinct.json";
+        let _ = std::fs::remove_file(missing);
+        assert!(matches!(
+            UserSettings::load_from_file(missing),
+            Err(SettingsLoadError::Missing)
+        ));
+
+        let legacy_path = "test_legacy_settings_tmp.json";
+        std::fs::write(
+            legacy_path,
+            r#"{"window_preset":"Standard","fullscreen":true,"zoom_factor":1.2}"#,
+        )
+        .expect("legacy settings should be writable");
+        let loaded =
+            UserSettings::load_from_file(legacy_path).expect("legacy settings should load");
+        assert_eq!(loaded.window_preset, WindowSizePreset::Standard);
+        assert!(loaded.fullscreen);
+        assert_eq!(loaded.bgm_volume, 80);
+        assert_eq!(loaded.se_volume, 80);
+        assert!(!loaded.is_muted);
+        assert_eq!(loaded.auto_save_interval_days, 10);
+        let _ = std::fs::remove_file(legacy_path);
+    }
+
+    #[test]
+    fn test_settings_replace_failure_keeps_existing_file() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let temp_dir = std::env::temp_dir();
+        let target = temp_dir.join(format!("test_settings_target_{nonce}.json"));
+        let temp = temp_dir.join(format!("test_settings_temp_{nonce}.json"));
+        std::fs::write(&target, b"existing settings").expect("existing settings should exist");
+        std::fs::write(&temp, b"new settings").expect("temporary settings should exist");
+
+        let error = replace_settings_file_with(&temp, &target, |_temp, _target| {
+            Err(std::io::Error::other("simulated settings replace failure"))
+        })
+        .expect_err("replace_settings_file should return the simulated failure");
+        assert!(
+            error
+                .to_string()
+                .contains("simulated settings replace failure")
+        );
+        assert_eq!(
+            std::fs::read(&target).expect("existing settings should remain readable"),
+            b"existing settings"
+        );
+        let _ = std::fs::remove_file(temp);
+        let _ = std::fs::remove_file(target);
     }
 
     #[test]

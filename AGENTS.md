@@ -81,12 +81,12 @@ docs/
 ## 4. 実装状況と次回作業予定
 
 * 過去フェーズ（Phase 1〜3・Phase A完了分）の詳細履歴は [docs/CHANGELOG.md](file:///workspaces/rust_game_project/docs/CHANGELOG.md) を参照。
-* **Unit テスト**: 81件全パス状態（2026-12-27 確認）。
+* **Unit テスト**: 84件全パス状態（2026-12-29 確認）。
 
 ### 次回作業予定（Phase H：リリース版完成ゲート）
 * 細粒度の優先タスク一覧は **[docs/ROADMAP.md](file:///workspaces/rust_game_project/docs/ROADMAP.md)** を参照し、原則 **1タスク＝1セッション** で上から順に進めてください。
 * 大目標は、完全オフラインで開始・経営・決着・周回・再起動まで安定して完遂できる正式リリース版です。
-* 次は **H-6（セーブ・設定・周回の互換性と障害耐性）**。未完了タスクは `next-task.sh` で確認してください。
+* 次は **H-7（配布成果物とリリース手順）**。未完了タスクは `next-task.sh` で確認してください。
 
 ---
 

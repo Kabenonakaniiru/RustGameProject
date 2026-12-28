@@ -32,9 +32,13 @@ impl HallOfFameAdventurer {
 /// 周回引継ぎ・全周回共有メタデータ
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub struct MetaState {
+    #[serde(default)]
     pub playthrough_count: u32,
+    #[serde(default)]
     pub highest_guild_rank: String,
+    #[serde(default)]
     pub hall_of_fame: Vec<HallOfFameAdventurer>,
+    #[serde(default)]
     pub unlocked_blueprints: Vec<String>, // アンロックされた道場秘伝や施設
     #[serde(default)]
     pub finalized_run_seeds: Vec<u64>,

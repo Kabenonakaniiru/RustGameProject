@@ -231,10 +231,8 @@ fn replace_save_file_with(
         return Err(replace_error);
     }
 
-    match std::fs::remove_file(&backup_path) {
-        Ok(()) => Ok(()),
-        Err(error) => Err(error),
-    }
+    let _ = std::fs::remove_file(&backup_path);
+    Ok(())
 }
 
 /// 指定パスの JSON からゲーム状態を読み込み
@@ -263,7 +261,48 @@ pub fn load_meta(path: impl AsRef<Path>) -> Result<MetaState, std::io::Error> {
 
 fn save_game_json<T: serde::Serialize>(value: &T, path: &Path) -> Result<(), std::io::Error> {
     let json = serde_json::to_vec_pretty(value).map_err(std::io::Error::other)?;
-    std::fs::write(path, json)
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+    save_bytes_atomically(&json, path)
+}
+
+fn save_bytes_atomically(json: &[u8], path: &Path) -> Result<(), std::io::Error> {
+    let parent = path
+        .parent()
+        .filter(|value| !value.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("save.json");
+    let temp_path = loop {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let candidate = parent.join(format!(".{file_name}.tmp-{nonce}"));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(mut file) => {
+                let write_result = file.write_all(json).and_then(|()| file.sync_all());
+                drop(file);
+                if let Err(error) = write_result {
+                    let _ = std::fs::remove_file(candidate);
+                    return Err(error);
+                }
+                break candidate;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    };
+    replace_save_file(&temp_path, path)?;
+    Ok(())
 }
 
 #[cfg(test)]

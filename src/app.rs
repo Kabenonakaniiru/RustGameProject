@@ -45,7 +45,15 @@ impl Default for GuildApp {
 impl GuildApp {
     #[must_use]
     pub fn new() -> Self {
-        let settings = UserSettings::load_from_file_or_default(SETTINGS_FILE_PATH);
+        let (settings, settings_load_error) = match UserSettings::load_from_file(SETTINGS_FILE_PATH)
+        {
+            Ok(settings) => (settings, None),
+            Err(crate::ui::config::SettingsLoadError::Missing) => (UserSettings::default(), None),
+            Err(error) => (
+                UserSettings::default(),
+                Some(format!("❌ 設定読込失敗（既定値で起動）: {error}")),
+            ),
+        };
         let (meta, meta_load_error) = match core::load_meta(core::META_FILE_PATH) {
             Ok(meta) => (meta, None),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => (MetaState::new(), None),
@@ -59,7 +67,13 @@ impl GuildApp {
             setup_form: SetupForm::default(),
             state: GameState::new_default(),
             current_tab: Tab::GuildOverview,
-            status_message: meta_load_error,
+            status_message: match (settings_load_error, meta_load_error) {
+                (Some(settings_error), Some(meta_error)) => {
+                    Some(format!("{settings_error}\n{meta_error}"))
+                }
+                (Some(error), None) | (None, Some(error)) => Some(error),
+                (None, None) => None,
+            },
             settings,
             is_settings_open: false,
             has_auto_adjusted_size: false,

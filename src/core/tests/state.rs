@@ -480,6 +480,23 @@ fn test_meta_save_load_and_duplicate_hall_of_fame() {
     let _ = std::fs::remove_file(path);
 }
 
+#[test]
+fn test_legacy_meta_json_uses_defaults_for_new_fields() {
+    let legacy = r#"{
+        "playthrough_count": 3,
+        "highest_guild_rank": "B",
+        "hall_of_fame": [],
+        "unlocked_blueprints": ["倉庫拡張図面"]
+    }"#;
+    let mut meta: MetaState =
+        serde_json::from_str(legacy).expect("legacy meta JSON should deserialize");
+
+    assert_eq!(meta.playthrough_count, 3);
+    assert_eq!(meta.highest_guild_rank, "B");
+    assert_eq!(meta.finalized_run_seeds, Vec::<u64>::new());
+    meta.record_playthrough_end(77);
+}
+
 fn run_automatic_player_turn(state: &mut GameState) {
     while !state.pending_recruits.is_empty() {
         if state.accept_recruit(0).is_err() {
